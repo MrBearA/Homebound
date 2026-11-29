@@ -2232,6 +2232,12 @@ MonoBehaviour:
   courage: 0
   state: 0
   dog: {fileID: 481906041}
+  battleUI: {fileID: 1719556049}
+  enemyText: {fileID: 1915850157}
+  courageText: {fileID: 1079491130}
+  messageText: {fileID: 1349659685}
+  hostilityBar: {fileID: 618722479}
+  courageBar: {fileID: 859872913}
 --- !u!4 &1188128145
 Transform:
   m_ObjectHideFlags: 0
@@ -2547,7 +2553,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2
@@ -3926,7 +3932,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2

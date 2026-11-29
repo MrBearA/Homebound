@@ -1,6 +1,8 @@
 using System.Collections;
 using UnityEngine;
+using TMPro;
 using UnityEngine.InputSystem;
+using UnityEngine.UI;
 
 public enum BattleState {Idle, PlayerTurn, EnemyTurn, Won, Lost}
 
@@ -12,10 +14,19 @@ public class BattleManager : MonoBehaviour
     public BattleState state;
     public DogMovement dog;
 
+    [Header("UI")]
+    public GameObject battleUI;
+    public TMP_Text enemyText;
+    public TMP_Text courageText;
+    public TMP_Text messageText;
+    public Slider hostilityBar;
+    public Slider courageBar;
+
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
-        state = BattleState.Idle;          // no battle until someone starts one
+        state = BattleState.Idle;
+        battleUI.SetActive(false);          
     }
 
     public void StartBattle()
@@ -23,15 +34,18 @@ public class BattleManager : MonoBehaviour
         enemy.ResetForBattle();
         courage = maxCourage;
         state = BattleState.PlayerTurn;
-        dog.enabled = false;               // freeze the dog (you did this in HomeGoal!)
-        Debug.Log("A standoff begins! Your turn. 1 Bark, 2 Hold Ground, 3 Play Bow");
+        dog.enabled = false;
+        battleUI.SetActive(true);
+        RefreshUI();
+        Say("A standoff begins! Your turn.");
     }
 
-    void EndBattle()
+    IEnumerator EndBattle()                     
     {
+        yield return new WaitForSeconds(2f);
+        battleUI.SetActive(false);
+        dog.enabled = true;
         state = BattleState.Idle;
-        dog.enabled = true;                // the dog can walk again
-        Debug.Log("The standoff is over.");
     }
 
     // Update is called once per frame
@@ -52,13 +66,18 @@ public class BattleManager : MonoBehaviour
 
     void PlayerMove(MoveKind kind, float power)
     {
+        float multiplier = BattleRules.Multiplier(kind, enemy.mood);   
         enemy.TakeHit(kind, power);
+        RefreshUI();
+
+        if (multiplier == 2f) Say("Weakness! " + enemy.displayName + " flinches!");
+        else if(multiplier == 0.5f) Say("Resisted... " + enemy.displayName + " shrugs it off.");
 
         if (enemy.respected)
         {
             state = BattleState.Won;
-            Debug.Log("You won the standoff!");
-            EndBattle();
+            Say("You won the standoff!");
+            StartCoroutine(EndBattle());
             return;
         }
 
@@ -68,25 +87,42 @@ public class BattleManager : MonoBehaviour
 
     IEnumerator EnemyTurn()
     {
-        Debug.Log(enemy.displayName + " is winding up...");
+        yield return new WaitForSeconds(1f);                       
+        Say(enemy.displayName + " is winding up...");
         yield return new WaitForSeconds(Random.Range(0.6f, 1.2f));
 
         courage -= 2f;
-        Debug.Log(enemy.displayName + " lunges! Courage: " + courage + "/" + maxCourage);
+        Say(enemy.displayName + " lunges! -2 Courage");
+        RefreshUI();
         yield return new WaitForSeconds(0.5f);
 
         enemy.AdvanceMood();
+        RefreshUI();
 
         if (courage <= 0f)
         {
             courage = 0f;
             state = BattleState.Lost;
-            Debug.Log("You back away... You lost the standoff.");
-            EndBattle();
+            Say("You back away... You lost the standoff.");
+            StartCoroutine(EndBattle());
             yield break;
         }
 
         state = BattleState.PlayerTurn;
-        Debug.Log("You turn. Brutus looks " + enemy.mood + ".");
+        Say("Your turn. " + enemy.displayName + "looks" + enemy.mood + ".");
     }
+
+    void RefreshUI()
+    {
+        enemyText.text = enemy.displayName + "  " + enemy.mood.ToString().ToUpper();
+        hostilityBar.value = enemy.hostility / enemy.maxHostility;    
+        courageText.text = "Courage " + courage + " / " + maxCourage;
+        courageBar.value = courage / maxCourage;
+    }
+
+    void Say(string message)
+    {
+        messageText.text = message;
+        Debug.Log(message);
+    }                     
 }
