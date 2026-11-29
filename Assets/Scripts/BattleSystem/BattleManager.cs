@@ -51,10 +51,6 @@ public class BattleManager : MonoBehaviour
     // Update is called once per frame
     void Update()
     {
-        if (state == BattleState.Idle && Keyboard.current.bKey.wasPressedThisFrame)
-        {
-            StartBattle();
-        }
 
         if (state == BattleState.PlayerTurn)
         {
