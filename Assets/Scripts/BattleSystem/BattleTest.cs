@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -20,6 +21,15 @@ public class BattleTest : MonoBehaviour
          else if (Keyboard.current.digit3Key.wasPressedThisFrame)
         {
             target.TakeHit(MoveKind.Gentle, 3f);
+        }
+        else if (Keyboard.current.digit4Key.wasPressedThisFrame)
+        {
+            target.AdvanceMood();
+        }
+        else if (Keyboard.current.digit5Key.wasPressedThisFrame)
+        {
+            target.TakeHit(MoveKind.Loud, 2f);
+            target.AdvanceMood();
         }
     }
 }
