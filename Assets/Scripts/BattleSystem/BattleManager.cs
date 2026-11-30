@@ -13,6 +13,7 @@ public class BattleManager : MonoBehaviour
     public float courage;
     public BattleState state;
     public DogMovement dog;
+    public float packHowlPower = 5f;
 
     [Header("UI")]
     public GameObject battleUI;
@@ -21,6 +22,9 @@ public class BattleManager : MonoBehaviour
     public TMP_Text messageText;
     public Slider hostilityBar;
     public Slider courageBar;
+    public BattleCamera battleCamera; 
+
+    bool usedOneMore;
 
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
@@ -33,8 +37,11 @@ public class BattleManager : MonoBehaviour
     {
         enemy.ResetForBattle();
         courage = maxCourage;
+        usedOneMore = false;
         state = BattleState.PlayerTurn;
         dog.enabled = false;
+        battleCamera.Begin(dog.transform, enemy.transform);
+        battleCamera.thinking = true;
         battleUI.SetActive(true);
         RefreshUI();
         Say("A standoff begins! Your turn.");
@@ -44,6 +51,7 @@ public class BattleManager : MonoBehaviour
     {
         yield return new WaitForSeconds(2f);
         battleUI.SetActive(false);
+        battleCamera.End();
         dog.enabled = true;
         state = BattleState.Idle;
     }
@@ -52,16 +60,20 @@ public class BattleManager : MonoBehaviour
     void Update()
     {
 
-        if (state == BattleState.PlayerTurn)
-        {
-            if (Keyboard.current.digit1Key.wasPressedThisFrame) PlayerMove(MoveKind.Loud, 2f);
-            else if (Keyboard.current.digit2Key.wasPressedThisFrame) PlayerMove(MoveKind.Firm, 2f);
-            else if (Keyboard.current.digit3Key.wasPressedThisFrame) PlayerMove(MoveKind.Gentle, 3f);
-        }
+
+        if (state != BattleState.PlayerTurn) return;
+        
+        if (Keyboard.current.digit1Key.wasPressedThisFrame) PlayerMove(MoveKind.Loud, 2f);
+        else if (Keyboard.current.digit2Key.wasPressedThisFrame) PlayerMove(MoveKind.Firm, 2f);
+        else if (Keyboard.current.digit3Key.wasPressedThisFrame) PlayerMove(MoveKind.Gentle, 3f);
+        else if (Keyboard.current.digit5Key.wasPressedThisFrame && enemy.offBalance) PackHowl();
+        
     }
 
+    
     void PlayerMove(MoveKind kind, float power)
     {
+        battleCamera.thinking = false;
         float multiplier = BattleRules.Multiplier(kind, enemy.mood);   
         enemy.TakeHit(kind, power);
         RefreshUI();
@@ -69,14 +81,48 @@ public class BattleManager : MonoBehaviour
         if (multiplier == 2f) Say("Weakness! " + enemy.displayName + " flinches!");
         else if(multiplier == 0.5f) Say("Resisted... " + enemy.displayName + " shrugs it off.");
 
-        if (enemy.respected)
+        if(CheckWin()) return;
+
+        if(multiplier == 2f && !usedOneMore)
         {
-            state = BattleState.Won;
-            Say("You won the standoff!");
-            StartCoroutine(EndBattle());
+            usedOneMore = true;
+            enemy.offBalance = true;
+            enemy.ShowOffBalance();                                           // ★ NEW
+            battleCamera.thinking = true;
+            Say(enemy.displayName + " is OFF BALANCE! ONE MORE! (5 = Pack Howl)");
             return;
         }
 
+        StartEnemyTurn();
+    }
+
+    void PackHowl()
+    {
+        battleCamera.thinking = false;
+        enemy.offBalance = false;
+        enemy.TakeHit(MoveKind.None, packHowlPower);
+        RefreshUI();
+        Say("PACK HOWL! " + enemy.displayName + " is shaken!");
+
+        if(CheckWin()) return;
+        StartEnemyTurn();
+    }
+
+    bool CheckWin()
+    {
+        if (!enemy.respected)
+        {
+            return false;
+        }
+
+        state = BattleState.Won;
+        Say(enemy.displayName + " respects you!");
+        StartCoroutine(EndBattle());
+        return true;
+    }
+
+    void StartEnemyTurn()
+    {
         state = BattleState.EnemyTurn;
         StartCoroutine(EnemyTurn());
     }
@@ -92,6 +138,7 @@ public class BattleManager : MonoBehaviour
         RefreshUI();
         yield return new WaitForSeconds(0.5f);
 
+        enemy.offBalance = false;
         enemy.AdvanceMood();
         RefreshUI();
 
@@ -104,13 +151,17 @@ public class BattleManager : MonoBehaviour
             yield break;
         }
 
+        usedOneMore = false;
+        battleCamera.thinking = true;
         state = BattleState.PlayerTurn;
-        Say("Your turn. " + enemy.displayName + "looks" + enemy.mood + ".");
+        Say("Your turn. " + enemy.displayName + " looks " + enemy.mood + ".");
     }
 
     void RefreshUI()
     {
-        enemyText.text = enemy.displayName + "  " + enemy.mood.ToString().ToUpper();
+        string status = enemy.offBalance ? " OFF BALANCE" : "";
+        enemyText.text = enemy.displayName + " " + enemy.mood.ToString().ToUpper() + status;
+
         hostilityBar.value = enemy.hostility / enemy.maxHostility;    
         courageText.text = "Courage " + courage + " / " + maxCourage;
         courageBar.value = courage / maxCourage;

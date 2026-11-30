@@ -11,6 +11,7 @@ public class BattleOpponent : MonoBehaviour
 
     public float hostility;
     public bool respected = false;
+    public bool offBalance;
     
     private Vector3 baseScale;
     private Quaternion baseRotation;
@@ -58,6 +59,7 @@ public class BattleOpponent : MonoBehaviour
         respected = false;
         patternIndex = 0;
         mood = moodPattern[0];
+        offBalance = false;
         ShowMood();
     }
 
@@ -87,5 +89,10 @@ public class BattleOpponent : MonoBehaviour
         transform.localScale = scale;
         transform.rotation = baseRotation * Quaternion.Euler(lean, 0f, 0f);
         body.material.color = color;
+    }
+
+    public void ShowOffBalance()                                      
+    {
+        transform.rotation = baseRotation * Quaternion.Euler(0f, 0f, 20f);   
     }
 }
