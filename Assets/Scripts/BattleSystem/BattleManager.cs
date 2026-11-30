@@ -30,6 +30,15 @@ public class BattleManager : MonoBehaviour
     public BattleCamera battleCamera; 
     public Slider timingBar;
 
+    [Header("Dodge / Parry")]
+    public float enemyDamage = 2f;
+    public float dodgeWindow = 0.4f;
+    public float parryWindow = 0.15f;
+    public float parryCounter = 1f;
+
+    public Key dodgeKey = Key.Space;     
+    public Key parryKey = Key.F;         
+
     bool usedOneMore;
     float timingBonus = 1f;
 
@@ -180,17 +189,67 @@ public class BattleManager : MonoBehaviour
 
     IEnumerator EnemyTurn()
     {
+        enemy.offBalance = false; 
         yield return new WaitForSeconds(1f);                       
-        Say(enemy.displayName + " is winding up...");
-        yield return new WaitForSeconds(Random.Range(0.6f, 1.2f));
+        Say(enemy.displayName + " is winding up...  (" + dodgeKey + " dodge / " + parryKey + " parry when he flashes!)");
+        float windup = Random.Range(0.6f, 1.2f);
+        bool flinched = false;
+        float t = 0f;
+        while (t < windup)
+        {
+            t += Time.deltaTime;
+            if (Keyboard.current[dodgeKey].wasPressedThisFrame || Keyboard.current[parryKey].wasPressedThisFrame) flinched = true;
+            yield return null;
+        }
 
-        courage -= 2f;
-        Say(enemy.displayName + " lunges! -2 Courage");
+        enemy.Flash();
+        float damage = enemyDamage;
+        string result = enemy.displayName + " lunges! -" + enemyDamage + " Courage ";
+
+        if (flinched)
+        {
+            result = "You flinched too early! -" + enemyDamage + " Courage ";
+        }
+        else
+        {
+            t = 0f;
+            while(t < dodgeWindow)
+            {
+                t += Time.deltaTime;
+                if (Keyboard.current[parryKey].wasPressedThisFrame)          // ★ CHANGED: parry key
+                {
+                    if (t <= parryWindow)
+                    {
+                        damage = 0f;
+                        enemy.TakeHit(MoveKind.None, parryCounter);
+                        enemy.offBalance = true;
+                        result = "PARRY! " + enemy.displayName + " stumbles back!";
+                    }
+                    else
+                    {
+                        result = "Parry missed! -" + enemyDamage + " Courage";   // ★ NEW: late parry = hit
+                    }
+                    break;
+                }
+                if (Keyboard.current[dodgeKey].wasPressedThisFrame)          // ★ NEW: dodge key
+                {
+                    damage = 0f;
+                    result = "Dodged!";
+                    break;
+                }
+                yield return null;
+            }
+        }
+
+        courage -= damage;
+        enemy.ShowMood();
+        Say(result);
         RefreshUI();
-        yield return new WaitForSeconds(0.5f);
+        if (CheckWin()) yield break;
+        yield return new WaitForSeconds(0.8f);
 
-        enemy.offBalance = false;
         enemy.AdvanceMood();
+        if (enemy.offBalance) enemy.ShowOffBalance();
         RefreshUI();
 
         if (courage <= 0f)

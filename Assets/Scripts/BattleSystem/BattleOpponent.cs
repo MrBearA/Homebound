@@ -63,7 +63,7 @@ public class BattleOpponent : MonoBehaviour
         ShowMood();
     }
 
-    void ShowMood()
+    public void ShowMood()
     {
         Vector3 scale = baseScale;
         float lean = 0f;
@@ -94,5 +94,10 @@ public class BattleOpponent : MonoBehaviour
     public void ShowOffBalance()                                      
     {
         transform.rotation = baseRotation * Quaternion.Euler(0f, 0f, 20f);   
+    }
+
+    public void Flash()
+    {
+        body.material.color = Color.white;
     }
 }
