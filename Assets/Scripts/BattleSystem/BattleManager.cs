@@ -19,6 +19,7 @@ public class BattleManager : MonoBehaviour
     public float timingDuration = 0.9f;
     public float sweetSpot = 0.8f;
     public float timingBonusPower = 1.5f;
+    public float lifetime = 0.9f;
 
     [Header("UI")]
     public GameObject battleUI;
@@ -29,6 +30,7 @@ public class BattleManager : MonoBehaviour
     public Slider courageBar;
     public BattleCamera battleCamera; 
     public Slider timingBar;
+    public BattlePopups popups;
 
     [Header("Dodge / Parry")]
     public float enemyDamage = 2f;
@@ -102,8 +104,21 @@ public class BattleManager : MonoBehaviour
         yield return StartCoroutine(TimedPress());       
 
         float multiplier = BattleRules.Multiplier(kind, enemy.mood);
-        enemy.TakeHit(kind, power * timingBonus);        
+        float before = enemy.hostility;
+        enemy.TakeHit(kind, power * timingBonus);
+        float dealt = before - enemy.hostility;
+        PopAt("-" + dealt, Color.white, enemy.transform, dealt >= 4f ? 1.5f : 1f);      
         RefreshUI();
+        if (multiplier == 2f)
+        {
+            PopAt("WEAK!", Color.yellow, enemy.transform, 1.6f);         
+            Say("Weakness! " + enemy.displayName + " flinches!");
+        }
+        else if (multiplier == 0.5f)
+        {
+            PopAt("RESIST", Color.grey, enemy.transform, 1.2f);          
+            Say("Resisted... " + enemy.displayName + " shrugs it off.");
+        }
         yield return new WaitForSeconds(0.5f);           
 
         if (multiplier == 2f) Say("Weakness! " + enemy.displayName + " flinches!");
@@ -116,6 +131,7 @@ public class BattleManager : MonoBehaviour
             usedOneMore = true;
             enemy.offBalance = true;
             enemy.ShowOffBalance();
+            popups.Banner("1 MORE!", Color.yellow);
             battleCamera.thinking = true;
             state = BattleState.PlayerTurn;              
             Say(enemy.displayName + " is OFF BALANCE! ONE MORE!  (5 = Pack Howl)");
@@ -141,6 +157,7 @@ public class BattleManager : MonoBehaviour
                 if (fill >= sweetSpot)
                 {
                     timingBonus = timingBonusPower;
+                    PopAt("NICE!", Color.yellow, dog.transform, 1.2f);
                     Say("NICE TIMING! +50%");
                 }
                 else
@@ -160,7 +177,9 @@ public class BattleManager : MonoBehaviour
         state = BattleState.Acting;
         battleCamera.thinking = false;
         enemy.offBalance = false;
+        float before = enemy.hostility;
         enemy.TakeHit(MoveKind.None, packHowlPower);
+        popups.Banner("PACK HOWL!", new Color(1f, 0.55f, 0.1f));
         RefreshUI();
         Say("PACK HOWL! " + enemy.displayName + " is shaken!");
 
@@ -176,9 +195,16 @@ public class BattleManager : MonoBehaviour
         }
 
         state = BattleState.Won;
+        StartCoroutine(RespectBanner());
         Say(enemy.displayName + " respects you!");
         StartCoroutine(EndBattle());
         return true;
+    }
+
+    IEnumerator RespectBanner()
+    {
+        yield return new WaitForSeconds(popups.lifetime);
+        popups.Banner("RESPECT!", Color.yellow);
     }
 
     void StartEnemyTurn()
@@ -208,6 +234,7 @@ public class BattleManager : MonoBehaviour
 
         if (flinched)
         {
+            PopAt("FLINCH", Color.grey, dog.transform);
             result = "You flinched too early! -" + enemyDamage + " Courage ";
         }
         else
@@ -216,24 +243,28 @@ public class BattleManager : MonoBehaviour
             while(t < dodgeWindow)
             {
                 t += Time.deltaTime;
-                if (Keyboard.current[parryKey].wasPressedThisFrame)          // ★ CHANGED: parry key
+                if (Keyboard.current[parryKey].wasPressedThisFrame)          
                 {
                     if (t <= parryWindow)
                     {
                         damage = 0f;
                         enemy.TakeHit(MoveKind.None, parryCounter);
                         enemy.offBalance = true;
+                        PopAt("PARRY!", Color.cyan, dog.transform, 1.6f);                  
+                        PopAt("-" + parryCounter, Color.white, enemy.transform);
                         result = "PARRY! " + enemy.displayName + " stumbles back!";
                     }
                     else
                     {
-                        result = "Parry missed! -" + enemyDamage + " Courage";   // ★ NEW: late parry = hit
+                        PopAt("MISS", Color.grey, dog.transform);
+                        result = "Parry missed! -" + enemyDamage + " Courage";   
                     }
                     break;
                 }
-                if (Keyboard.current[dodgeKey].wasPressedThisFrame)          // ★ NEW: dodge key
+                if (Keyboard.current[dodgeKey].wasPressedThisFrame)          
                 {
                     damage = 0f;
+                    PopAt("DODGE", Color.white, dog.transform, 1.2f);
                     result = "Dodged!";
                     break;
                 }
@@ -242,6 +273,7 @@ public class BattleManager : MonoBehaviour
         }
 
         courage -= damage;
+        if (damage > 0f) PopAt("-" + damage, Color.red, dog.transform, 1.3f);
         enemy.ShowMood();
         Say(result);
         RefreshUI();
@@ -265,6 +297,11 @@ public class BattleManager : MonoBehaviour
         battleCamera.thinking = true;
         state = BattleState.PlayerTurn;
         Say("Your turn. " + enemy.displayName + " looks " + enemy.mood + ".");
+    }
+
+    void PopAt(string text, Color color, Transform who, float size = 1f)
+    {
+        popups.Pop(text, color, who.position + Vector3.up * 1.5f, size);
     }
 
     void RefreshUI()
