@@ -88,6 +88,27 @@ public class SceneFader : MonoBehaviour
         group.alpha = to;
     }
 
+    public static Coroutine FadeOut(string title, string text)
+    {
+        SceneFader fader = Get();
+        fader.titleText.text = title;
+        fader.bodyText.text = text;
+        fader.background.color = Color.black;
+        return fader.StartCoroutine(fader.Fade(0f, 1f));
+    }
+
+    public static Coroutine FadeIn()
+    {
+        return Get().StartCoroutine(Get().FadeInAndClear());
+    }
+
+    IEnumerator FadeInAndClear()                                  // ★
+    {
+        yield return Fade(1f, 0f);
+        titleText.text = "";
+        bodyText.text = "";
+    }
+
     void OnEnable()
     {
         SceneManager.sceneLoaded += OnSceneLoaded;
@@ -125,7 +146,7 @@ public class SceneFader : MonoBehaviour
         Stretch(background.rectTransform, 0f, 1f);
 
         titleText = MakeText("Title", 72, 0.5f, 0.75f);
-        bodyText = MakeText("Body", 36, 0.15f, 0.5f);
+        bodyText = MakeText("Body", 48, 0.35f, 0.6f);
     }
 
     TMPro.TextMeshProUGUI MakeText(string name, float size, float bottom, float top)

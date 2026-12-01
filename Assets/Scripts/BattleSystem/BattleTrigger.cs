@@ -16,6 +16,7 @@ public class BattleTrigger : MonoBehaviour
         if (enemy.respected)
         {
             Debug.Log("Brutus nods. You may pass.");
+            return;
         }
 
         if(battleManager.state != BattleState.Idle)

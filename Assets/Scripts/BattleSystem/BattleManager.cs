@@ -16,7 +16,10 @@ public class BattleManager : MonoBehaviour
     public float courage;
     public BattleState state;
     public float packHowlPower = 5f;
-    public float standoffDistance = 3.5f;                 
+    public float standoffDistance = 3.5f;  
+    public Transform standoffPoint; 
+    public GameObject blocker;     
+    public float walkInSpeed = 1.5f;         
 
     [Header("Timed Press")]
     public float timingDuration = 0.9f;
@@ -65,41 +68,59 @@ public class BattleManager : MonoBehaviour
         enemy.ResetForBattle();
         courage = maxCourage;
         usedOneMore = false;
-        state = BattleState.PlayerTurn;
+        state = BattleState.Acting;
         dog.enabled = false;
-        dogAnim.inBattle = true;                          
-        dogAnim.PlayOnce("Idle");                         
-        MoveToStandoff();                                 
+        dogAnim.inBattle = true;
         battleCamera.Begin(dog.transform, enemy.transform);
-        battleCamera.thinking = true;
-        battleUI.SetActive(true);
-        timingBar.gameObject.SetActive(false);
-        RefreshUI();
-        Say("A standoff begins! Your turn.");
+        battleCamera.thinking = false;                     // ★ fix: no sway while Shebu walks in
+        StartCoroutine(WalkToStandoff());                  // ★ fix: UI + message now appear when Shebu arrives
     }
 
-    // ★ NEW: put Shebu at a fixed distance in front of the enemy, facing it
-    void MoveToStandoff()
+    IEnumerator WalkToStandoff()
     {
         Vector3 fromEnemy = dog.transform.position - enemy.transform.position;
         fromEnemy.y = 0f;
         Vector3 spot = enemy.transform.position + fromEnemy.normalized * standoffDistance;
+        if (standoffPoint != null) spot = standoffPoint.position;
         spot.y = dog.transform.position.y;
 
-        CharacterController cc = dog.GetComponent<CharacterController>();
-        cc.enabled = false;                               
-        dog.transform.position = spot;
-        cc.enabled = true;
-
-        Vector3 look = enemy.transform.position - spot;
-        look.y = 0f;
-        dog.transform.rotation = Quaternion.LookRotation(look);
-        Vector3 back = spot - enemy.transform.position;            
-        back.y = 0f;
+        Vector3 back = spot - enemy.transform.position;
+        back.y = 0f;                                       // ★ fix: Brutus turns flat, no tilt
         enemy.transform.rotation = Quaternion.LookRotation(back);
+
+        CharacterController cc = dog.GetComponent<CharacterController>();
+        dogAnim.PlayOnce("Walk");
+        float t = 0f;
+        while (t < 3f)                                     
+        {
+            Vector3 toSpot = spot - dog.transform.position;
+            toSpot.y = 0f;
+            if (toSpot.magnitude < 0.1f) break;            // close enough: arrived
+            dog.transform.rotation = Quaternion.Slerp(dog.transform.rotation, Quaternion.LookRotation(toSpot), 10f * Time.deltaTime);
+            cc.Move(toSpot.normalized * Mathf.Min(walkInSpeed * Time.deltaTime, toSpot.magnitude));
+            t += Time.deltaTime;
+            yield return null;
+        }
+
+        Vector3 look = enemy.transform.position - dog.transform.position;   
+        look.y = 0f;
+        Quaternion faceEnemy = Quaternion.LookRotation(look);
+        dogAnim.PlayOnce("Idle");
+        for (float f = 0f; f < 0.3f; f += Time.deltaTime)
+        {
+            dog.transform.rotation = Quaternion.Slerp(dog.transform.rotation, faceEnemy, 12f * Time.deltaTime);
+            yield return null;
+        }
+        dog.transform.rotation = faceEnemy;
+
+        battleCamera.thinking = true;                      
+        battleUI.SetActive(true);
+        timingBar.gameObject.SetActive(false);
+        RefreshUI();
+        Say("A standoff begins! Your turn.");
+        state = BattleState.PlayerTurn;
     }
 
-    // ★ NEW: which animation each move uses
     string MoveAnim(MoveKind kind)
     {
         if (kind == MoveKind.Loud) return "Bark";
@@ -220,18 +241,33 @@ public class BattleManager : MonoBehaviour
         if (CheckWin()) yield break;
         enemy.ShowMood();                                 
         StartEnemyTurn();
+        dog.enabled = false; 
     }
 
     bool CheckWin()
     {
         if (!enemy.respected) return false;
 
+        dog.enabled = true;  
         state = BattleState.Won;
         enemy.PlayAnim("Respect");                        
         StartCoroutine(RespectBanner());
         Say(enemy.displayName + " respects you!");
         StartCoroutine(EndBattle());
+        StartCoroutine(AfterWin());
         return true;
+    }
+
+    IEnumerator AfterWin()                                        
+    {
+        yield return new WaitForSeconds(2.5f);
+        dog.enabled = false;                               // ★ fix: freeze Shebu during the black screen
+        yield return SceneFader.FadeOut("", enemy.displayName + " steps aside and wanders off to find something to eat.");
+        yield return new WaitForSeconds(2f);
+        enemy.gameObject.SetActive(false);
+        if (blocker != null) blocker.SetActive(false);
+        yield return SceneFader.FadeIn();
+        dog.enabled = true;                                // ★ fix: Shebu can walk again
     }
 
     IEnumerator RespectBanner()

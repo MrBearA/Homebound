@@ -1195,8 +1195,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 330585543}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.1624598, y: 0.68819094, z: -0.1624598, w: 0.688191}
-  m_LocalPosition: {x: -4.500001, y: 4, z: 28}
+  m_LocalRotation: {x: 0.25340134, y: -0.000000041711417, z: 0.000000010926351, w: 0.9673613}
+  m_LocalPosition: {x: 1.5, y: 3.25, z: 24}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -3601,6 +3601,7 @@ Transform:
   - {fileID: 1594300881}
   - {fileID: 1209955840}
   - {fileID: 21606548}
+  - {fileID: 937169508}
   m_Father: {fileID: 932565077}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &716469462
@@ -4026,6 +4027,37 @@ Transform:
   - {fileID: 532195731}
   - {fileID: 1119117273}
   m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &937169507
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 937169508}
+  m_Layer: 0
+  m_Name: StandoffPoint
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &937169508
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 937169507}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 53, y: 0.75, z: 30.5}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 655992225}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &975557524
 GameObject:
@@ -4920,8 +4952,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1116460796}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.1624598, y: 0.68819094, z: -0.1624598, w: 0.688191}
-  m_LocalPosition: {x: -4.500001, y: 4, z: 28}
+  m_LocalRotation: {x: 0.25340134, y: -0.00000004187757, z: 0.000000011560642, w: 0.9673613}
+  m_LocalPosition: {x: 1.5, y: 3.25, z: 24}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -7863,6 +7895,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 1146599076}
     - target: {fileID: 2170024685297525406, guid: 033fab1f27d08084baf7c9a1b97dd512, type: 3}
+      propertyPath: blocker
+      value: 
+      objectReference: {fileID: 1594300880}
+    - target: {fileID: 2170024685297525406, guid: 033fab1f27d08084baf7c9a1b97dd512, type: 3}
       propertyPath: dogAnim
       value: 
       objectReference: {fileID: 481906044}
@@ -7898,6 +7934,10 @@ PrefabInstance:
       propertyPath: hostilityBar
       value: 
       objectReference: {fileID: 1146599080}
+    - target: {fileID: 2170024685297525406, guid: 033fab1f27d08084baf7c9a1b97dd512, type: 3}
+      propertyPath: standoffPoint
+      value: 
+      objectReference: {fileID: 937169508}
     - target: {fileID: 3064210220940509555, guid: 033fab1f27d08084baf7c9a1b97dd512, type: 3}
       propertyPath: m_LocalPosition.x
       value: 53
