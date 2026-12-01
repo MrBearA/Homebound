@@ -12,22 +12,32 @@ public class BattleOpponent : MonoBehaviour
     public float hostility;
     public bool respected = false;
     public bool offBalance;
-    
-    private Vector3 baseScale;
-    private Quaternion baseRotation;
-    private Renderer body;
-    private Color baseColor;
-    private int patternIndex = 0;     
+
+    private Animator animator;        // ★ NEW: the Animator on the child model (BrutusModel)
+    private Material[] mats;          // ★ NEW: every colour slot of the model (coat, grey, nose, collar...)
+    private Color[] baseColors;       // ★ NEW: their normal colours, so we can undo the white flash
+    private int patternIndex = 0;
 
     void Start()
     {
         hostility = maxHostility;
-        mood = moodPattern[0];     
-        baseScale = transform.localScale;
-        baseRotation = transform.rotation;
-        body = GetComponent<Renderer>();
-        baseColor = body.material.color;
-        ShowMood();   
+        mood = moodPattern[0];
+
+        animator = GetComponentInChildren<Animator>();                        // ★ NEW
+        mats = GetComponentInChildren<SkinnedMeshRenderer>().materials;       // ★ NEW
+        baseColors = new Color[mats.Length];                                  // ★ NEW
+        for (int i = 0; i < mats.Length; i++)                                 // ★ NEW: remember each colour
+        {
+            baseColors[i] = mats[i].GetColor("_BaseColor");
+        }
+
+        ShowMood();
+    }
+
+    // ★ NEW: play one of Brutus's animations from the start
+    public void PlayAnim(string clip)
+    {
+        animator.CrossFade(clip, 0.1f, 0, 0f);
     }
 
     public void TakeHit(MoveKind kind, float power)
@@ -39,9 +49,7 @@ public class BattleOpponent : MonoBehaviour
         if (hostility <= 0f)
         {
             hostility = 0f;
-            respected = true;
-            body.material.color = Color.grey;
-            Debug.Log(displayName + " respects you!");
+            respected = true;                                                 // ★ CHANGED: no more grey colour
         }
     }
 
@@ -63,41 +71,33 @@ public class BattleOpponent : MonoBehaviour
         ShowMood();
     }
 
+    // ★ CHANGED: the mood now shows as body language instead of stretching and tinting the cube
     public void ShowMood()
     {
-        Vector3 scale = baseScale;
-        float lean = 0f;
-        Color color = baseColor;
-
-        if (mood == Mood.Proud)
-        {
-            scale.y *= 1.2f;
-            lean = -10f;
-        }
-        else if (mood == Mood.Angry)
-        {
-            scale.y *= 0.9f;
-            lean = 15f;
-            color = Color.Lerp(baseColor, Color.red, 0.5f);
-        }
-        else
-        {
-            scale.y *= 0.6f;
-            color = Color.Lerp(baseColor, Color.blue, 0.4f);
-        }
-
-        transform.localScale = scale;
-        transform.rotation = baseRotation * Quaternion.Euler(lean, 0f, 0f);
-        body.material.color = color;
+        RestoreColors();
+        if (respected) return;                     // after the win, keep the Respect pose
+        PlayAnim("Idle_" + mood);                  // "Idle_" + Mood.Angry = "Idle_Angry"
     }
 
-    public void ShowOffBalance()                                      
+    public void ShowOffBalance()
     {
-        transform.rotation = baseRotation * Quaternion.Euler(0f, 0f, 20f);   
+        PlayAnim("Stagger");                       // ★ CHANGED: a real stumble instead of a 20° tilt
     }
 
     public void Flash()
     {
-        body.material.color = Color.white;
+        for (int i = 0; i < mats.Length; i++)      // ★ CHANGED: flash every part of the model white
+        {
+            mats[i].SetColor("_BaseColor", Color.white);
+        }
+    }
+
+    // ★ NEW: put the normal colours back after the flash (public: BattleManager calls it)
+    public void RestoreColors()
+    {
+        for (int i = 0; i < mats.Length; i++)
+        {
+            mats[i].SetColor("_BaseColor", baseColors[i]);
+        }
     }
 }
