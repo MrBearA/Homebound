@@ -316,7 +316,7 @@ ModelImporter:
       takeName: DogArmature|Run
       internalID: -4095040641044664059
       firstFrame: 0
-      lastFrame: 16
+      lastFrame: 12
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -345,7 +345,7 @@ ModelImporter:
       takeName: DogArmature|Walk
       internalID: -6914527105264807468
       firstFrame: 0
-      lastFrame: 32
+      lastFrame: 20
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
