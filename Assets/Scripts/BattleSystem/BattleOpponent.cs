@@ -7,28 +7,29 @@ public class BattleOpponent : MonoBehaviour
 
     // The order Brutus's moods go in. Edit it in the Inspector if you want.
     public Mood[] moodPattern = { Mood.Proud, Mood.Angry, Mood.Scared };
-    public Mood mood;                 // the CURRENT mood
+    public Mood mood;                 
 
     public float hostility;
     public bool respected = false;
     public bool offBalance;
 
-    private Animator animator;        // ★ NEW: the Animator on the child model (BrutusModel)
-    private Material[] mats;          // ★ NEW: every colour slot of the model (coat, grey, nose, collar...)
-    private Color[] baseColors;       // ★ NEW: their normal colours, so we can undo the white flash
+    private Animator animator;        
+    private Material[] mats;          
+    private Color[] baseColors;       
     private int patternIndex = 0;
+    private Color[] shadeColors; 
 
     void Start()
     {
         hostility = maxHostility;
         mood = moodPattern[0];
 
-        animator = GetComponentInChildren<Animator>();                        // ★ NEW
-        mats = GetComponentInChildren<SkinnedMeshRenderer>().materials;       // ★ NEW
-        baseColors = new Color[mats.Length];                                  // ★ NEW
-        for (int i = 0; i < mats.Length; i++)                                 // ★ NEW: remember each colour
+        animator = GetComponentInChildren<Animator>();                        
+        mats = GetComponentInChildren<SkinnedMeshRenderer>().materials;      
+        shadeColors = new Color[mats.Length];                                     
+        for (int i = 0; i < mats.Length; i++)                                 
         {
-            baseColors[i] = mats[i].GetColor("_BaseColor");
+            shadeColors[i] = mats[i].GetColor("_1st_ShadeColor");
         }
 
         ShowMood();
@@ -49,7 +50,7 @@ public class BattleOpponent : MonoBehaviour
         if (hostility <= 0f)
         {
             hostility = 0f;
-            respected = true;                                                 // ★ CHANGED: no more grey colour
+            respected = true;                                                 
         }
     }
 
@@ -88,7 +89,7 @@ public class BattleOpponent : MonoBehaviour
     {
         for (int i = 0; i < mats.Length; i++)      // ★ CHANGED: flash every part of the model white
         {
-            mats[i].SetColor("_BaseColor", Color.white);
+            mats[i].SetColor("_1st_ShadeColor", Color.white);
         }
     }
 
@@ -97,7 +98,7 @@ public class BattleOpponent : MonoBehaviour
     {
         for (int i = 0; i < mats.Length; i++)
         {
-            mats[i].SetColor("_BaseColor", baseColors[i]);
+           mats[i].SetColor("_1st_ShadeColor", shadeColors[i]);
         }
     }
 }
