@@ -1292,7 +1292,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SeeThroughHole
   target: {fileID: 388510765}
-  holeRadius: 0.25
+  holeRadius: 0.38
   openSpeed: 6
   blockers:
     serializedVersion: 2
