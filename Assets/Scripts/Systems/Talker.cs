@@ -7,6 +7,7 @@ public class Talker : MonoBehaviour
 {
     public string speakerName = "Someone";
     [TextArea] public string[] lines;
+    public static bool talking = false;
 
     void OnTriggerEnter(Collider other)
     {
@@ -21,16 +22,19 @@ public class Talker : MonoBehaviour
     {
         if (other.GetComponent<DogMovement>() != null)
         {
-            StopAllCoroutines();   // the dog walked away, so stop talking
+            StopAllCoroutines();
+            talking = false;  // the dog walked away, so stop talking
         }
     }
 
     IEnumerator SayLines()
     {
+        talking = true;
         for (int i = 0; i < lines.Length; i++)
         {
             UIManager.Instance.Say(speakerName, GameState.Format(lines[i]));
             yield return new WaitForSeconds(UIManager.Instance.dialogueTime);
         }
+        talking = false;
     }
 }

@@ -113,5 +113,13 @@ public class BattleCamera : MonoBehaviour
         Home();
         defendCam.gameObject.SetActive(true);
     }
+
+    public void WinShot() // ★ NEW
+    { // ★ NEW
+        Shake(0.5f); // ★ NEW
+        StartCoroutine(SlowMo(0.4f, 0.8f)); // ★ NEW
+        StartCoroutine(PushIn(1.5f)); // ★ NEW
+    } // ★ NEW
 }
+
 

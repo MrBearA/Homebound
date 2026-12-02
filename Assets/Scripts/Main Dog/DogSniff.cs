@@ -13,17 +13,20 @@ public class DogSniff : MonoBehaviour
     private InputAction sniffAction;
     private float cooldownTimer = 0f;
     private DogEat dogEat;
+    private DogMovement move;
 
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
         sniffAction = InputSystem.actions.FindAction("Sniff");
         dogEat = GetComponent<DogEat>();
+        move = GetComponent<DogMovement>();
     }
 
     // Update is called once per frame
     void Update()
     {
+        if (!move.enabled || Talker.talking) return; // ★ CHANGED: no sniffing while frozen or talking
         if (cooldownTimer > 0f)
         {
             cooldownTimer -= Time.deltaTime;

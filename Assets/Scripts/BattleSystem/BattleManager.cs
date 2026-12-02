@@ -33,7 +33,7 @@ public class BattleManager : MonoBehaviour
     public float parryCounter = 1f;
     public Key dodgeKey = Key.Space;
     public Key parryKey = Key.F;
-    public float attackRange = 1.3f;
+    public float attackRange = 2.2f;  // ★ CHANGED: more room to read the parry
     public float approachTime = 0.6f;
     public float returnTime = 0.5f;
 
@@ -75,8 +75,8 @@ public class BattleManager : MonoBehaviour
         dog.enabled = false;
         dogAnim.inBattle = true;
         battleCamera.Begin(dog.transform, enemy.transform);
-        battleCamera.thinking = false;                     // ★ fix: no sway while Shebu walks in
-        StartCoroutine(WalkToStandoff());                  // ★ fix: UI + message now appear when Shebu arrives
+        battleCamera.thinking = false;                     
+        StartCoroutine(WalkToStandoff());                  
     }
 
     IEnumerator WalkToStandoff()
@@ -88,7 +88,7 @@ public class BattleManager : MonoBehaviour
         spot.y = dog.transform.position.y;
 
         Vector3 back = spot - enemy.transform.position;
-        back.y = 0f;                                       // ★ fix: Brutus turns flat, no tilt
+        back.y = 0f;                                       
         enemy.transform.rotation = Quaternion.LookRotation(back);
 
         CharacterController cc = dog.GetComponent<CharacterController>();
@@ -104,6 +104,7 @@ public class BattleManager : MonoBehaviour
             t += Time.deltaTime;
             yield return null;
         }
+        cc.Move(Vector3.zero); //★fix 
 
         Vector3 look = enemy.transform.position - dog.transform.position;   
         look.y = 0f;
@@ -257,7 +258,7 @@ public class BattleManager : MonoBehaviour
     bool CheckWin()
     {
         if (!enemy.respected) return false;
- 
+        battleCamera.WinShot(); // ★ NEW: slow push-in on the win
         state = BattleState.Won;
         enemy.PlayAnim("Respect");                        
         StartCoroutine(RespectBanner());
@@ -349,7 +350,7 @@ public class BattleManager : MonoBehaviour
                         PopAt("PARRY!", Color.cyan, dog.transform, 1.6f);
                         PopAt("-" + parryCounter, Color.white, enemy.transform);
                         result = "PARRY! " + enemy.displayName + " stumbles back!";
-                        battleCamera.FocusDog();
+                        battleCamera.FocusDefend();
                         battleCamera.Shake(1f);
                         StartCoroutine(battleCamera.SlowMo(0.3f, 0.4f)); 
                     }
@@ -388,10 +389,16 @@ public class BattleManager : MonoBehaviour
         dogAnim.PlayOnce("Idle"); 
         battleCamera.Home();
         enemy.PlayAnim("Walking");
+        Vector3 toHome = enemyHome - enemy.transform.position;
+        toHome.y = 0f;
+        enemy.transform.rotation = Quaternion.LookRotation(toHome);  
         yield return enemy.DashTo(enemyHome, returnTime);                                                     
-        enemy.AdvanceMood();                              
+        enemy.AdvanceMood();                          
         if (enemy.offBalance) enemy.ShowOffBalance();    
         RefreshUI();
+        Vector3 toDog = dog.transform.position - enemy.transform.position; 
+        toDog.y = 0f;
+        enemy.transform.rotation = Quaternion.LookRotation(toDog);  
 
         if (courage <= 0f)
         {
@@ -413,7 +420,7 @@ public class BattleManager : MonoBehaviour
         yield return new WaitForSeconds(2f);
         battleUI.SetActive(false);
         battleCamera.End();
-        dog.enabled = true;
+        if (state != BattleState.Won) dog.enabled = true;
         dogAnim.inBattle = false;                         
         state = BattleState.Idle;
     }

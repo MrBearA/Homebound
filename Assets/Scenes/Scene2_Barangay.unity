@@ -1196,7 +1196,7 @@ Transform:
   m_GameObject: {fileID: 330585543}
   serializedVersion: 2
   m_LocalRotation: {x: 0.25340134, y: -0.000000041711417, z: 0.000000010926351, w: 0.9673613}
-  m_LocalPosition: {x: 1.5, y: 3.25, z: 24}
+  m_LocalPosition: {x: 45.11, y: 3.25, z: 24}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -2126,7 +2126,7 @@ GameObject:
   - component: {fileID: 481906044}
   m_Layer: 0
   m_Name: Dog Player
-  m_TagString: Untagged
+  m_TagString: Player
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -2140,7 +2140,7 @@ Transform:
   m_GameObject: {fileID: 481906034}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0.7071068, z: 0, w: 0.7071068}
-  m_LocalPosition: {x: 1.5, y: 1, z: 28}
+  m_LocalPosition: {x: 45.11, y: 1, z: 28}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -4727,6 +4727,7 @@ GameObject:
   - component: {fileID: 1116460799}
   - component: {fileID: 1116460798}
   - component: {fileID: 1116460797}
+  - component: {fileID: 1116460803}
   m_Layer: 0
   m_Name: FreeLook Camera
   m_TagString: Untagged
@@ -4953,12 +4954,51 @@ Transform:
   m_GameObject: {fileID: 1116460796}
   serializedVersion: 2
   m_LocalRotation: {x: 0.25340134, y: -0.00000004187757, z: 0.000000011560642, w: 0.9673613}
-  m_LocalPosition: {x: 1.5, y: 3.25, z: 24}
+  m_LocalPosition: {x: 45.11, y: 3.25, z: 24}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1116460803
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1116460796}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dbe43d662878a7c43bcd44d43c9e2094, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Cinemachine::Unity.Cinemachine.CinemachineDeoccluder
+  CollideAgainst:
+    serializedVersion: 2
+    m_Bits: 1
+  IgnoreTag: Player
+  TransparentLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  MinimumDistanceFromTarget: 0.3
+  AvoidObstacles:
+    Enabled: 1
+    DistanceLimit: 0
+    MinimumOcclusionTime: 0
+    CameraRadius: 0.2
+    UseFollowTarget:
+      Enabled: 0
+      YOffset: 0
+    Strategy: 0
+    MaximumEffort: 4
+    SmoothingTime: 0
+    Damping: 0.4
+    DampingWhenOccluded: 0.2
+  ShotQualityEvaluation:
+    Enabled: 0
+    OptimalDistance: 10
+    NearLimit: 5
+    FarLimit: 30
+    MaxQualityBoost: 0.2
 --- !u!1 &1119117272
 GameObject:
   m_ObjectHideFlags: 0
@@ -7923,9 +7963,17 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 1146599082}
     - target: {fileID: 2170024685297525406, guid: 033fab1f27d08084baf7c9a1b97dd512, type: 3}
+      propertyPath: dodgeWindow
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2170024685297525406, guid: 033fab1f27d08084baf7c9a1b97dd512, type: 3}
       propertyPath: messageText
       value: 
       objectReference: {fileID: 1146599081}
+    - target: {fileID: 2170024685297525406, guid: 033fab1f27d08084baf7c9a1b97dd512, type: 3}
+      propertyPath: parryWindow
+      value: 0.2
+      objectReference: {fileID: 0}
     - target: {fileID: 2170024685297525406, guid: 033fab1f27d08084baf7c9a1b97dd512, type: 3}
       propertyPath: battleCamera
       value: 
