@@ -12,6 +12,7 @@ public class BattleCamera : MonoBehaviour
     [Header("Close-up")]
     public CinemachineCamera dogCam;
     public CinemachineCamera enemyCam;
+    public CinemachineCamera defendCam;
     public CinemachineImpulseSource shaker;
     public float pushFov = 25f;
     float normalFov;
@@ -39,6 +40,7 @@ public class BattleCamera : MonoBehaviour
         swayTime = 0f;
         dogCam.LookAt = dog;
         enemyCam.LookAt = enemy;
+        defendCam.LookAt = enemy;
         Home();
         battleCam.SetActive(true);
     }
@@ -66,14 +68,13 @@ public class BattleCamera : MonoBehaviour
 
     public void FocusDog()
     {
-        enemyCam.gameObject.SetActive(false);
+        Home();
         dogCam.gameObject.SetActive(true);
     }
 
     public void FocusEnemy()
     {
-        dogCam.gameObject.SetActive(false);
-        enemyCam.Lens.FieldOfView = normalFov;
+        Home();
         enemyCam.gameObject.SetActive(true);
     }
 
@@ -81,6 +82,7 @@ public class BattleCamera : MonoBehaviour
     {
         dogCam.gameObject.SetActive(false);
         enemyCam.gameObject.SetActive(false);
+        defendCam.gameObject.SetActive(false);
         enemyCam.Lens.FieldOfView = normalFov;
     }
 
@@ -104,6 +106,12 @@ public class BattleCamera : MonoBehaviour
         Time.timeScale = scale;
         yield return new WaitForSecondsRealtime(time);
         Time.timeScale = 1f;
+    }
+
+    public void FocusDefend()
+    {
+        Home();
+        defendCam.gameObject.SetActive(true);
     }
 }
 

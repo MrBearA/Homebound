@@ -33,6 +33,9 @@ public class BattleManager : MonoBehaviour
     public float parryCounter = 1f;
     public Key dodgeKey = Key.Space;
     public Key parryKey = Key.F;
+    public float attackRange = 1.3f;
+    public float approachTime = 0.6f;
+    public float returnTime = 0.5f;
 
     [Header("UI")]
     public GameObject battleUI;
@@ -295,7 +298,15 @@ public class BattleManager : MonoBehaviour
         Say(enemy.displayName + " is winding up!   " + dodgeKey + " = dodge   " + parryKey + " = parry");
 
         float windup = Random.Range(0.6f, 1.2f);
-        StartCoroutine(battleCamera.PushIn(windup));
+        battleCamera.FocusDefend();
+        Vector3 enemyHome = enemy.transform.position;
+        Vector3 fromDog = enemyHome - dog.transform.position;
+        fromDog.y = 0f;
+        Vector3 attackSpot = dog.transform.position + fromDog.normalized * attackRange;
+        attackSpot.y = enemyHome.y;
+        enemy.PlayAnim("Walking");
+        yield return enemy.DashTo(attackSpot, approachTime);
+        enemy.ShowMood();
         bool flinched = false;
         bool lunged = false;                              
         float t = 0f;
@@ -352,8 +363,7 @@ public class BattleManager : MonoBehaviour
                 if (Keyboard.current[dodgeKey].wasPressedThisFrame)
                 {
                     damage = 0f;
-                    dogAnim.PlayOnce("Dodge");
-                    battleCamera.FocusDog();                                        
+                    dogAnim.PlayOnce("Dodge");                                        
                     PopAt("DODGE", Color.white, dog.transform, 1.2f);
                     result = "Dodged!";
                     break;
@@ -376,7 +386,9 @@ public class BattleManager : MonoBehaviour
         yield return new WaitForSeconds(0.8f);
 
         dogAnim.PlayOnce("Idle"); 
-        battleCamera.Home();                                                     
+        battleCamera.Home();
+        enemy.PlayAnim("Walking");
+        yield return enemy.DashTo(enemyHome, returnTime);                                                     
         enemy.AdvanceMood();                              
         if (enemy.offBalance) enemy.ShowOffBalance();    
         RefreshUI();

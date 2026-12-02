@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections;
 
 public class BattleOpponent : MonoBehaviour
 {
@@ -39,6 +40,17 @@ public class BattleOpponent : MonoBehaviour
     public void PlayAnim(string clip)
     {
         animator.CrossFade(clip, 0.1f, 0, 0f);
+    }
+
+    public IEnumerator DashTo(Vector3 target, float time)
+    {
+        Vector3 start = transform.position;
+        for (float  t = 0f; t < time; t += Time.deltaTime)
+        {
+            transform.position = Vector3.Lerp(start, target, t / time);
+            yield return null;
+        }
+        transform.position = target;
     }
 
     public void TakeHit(MoveKind kind, float power)
