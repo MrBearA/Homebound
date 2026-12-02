@@ -13,7 +13,7 @@ GameObject:
   - component: {fileID: 5464629585128192085}
   - component: {fileID: 4097354364721739952}
   - component: {fileID: 9047741447677686367}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Brutus
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -193,9 +193,17 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -8596887207209674267, guid: 7cc9bf6a95b907b4a88aef7974506dfd, type: 3}
+      propertyPath: m_Layer
+      value: 6
+      objectReference: {fileID: 0}
     - target: {fileID: -8391467290151393635, guid: 7cc9bf6a95b907b4a88aef7974506dfd, type: 3}
       propertyPath: m_LocalPosition.y
       value: 0.6502782
+      objectReference: {fileID: 0}
+    - target: {fileID: -7763304678463594664, guid: 7cc9bf6a95b907b4a88aef7974506dfd, type: 3}
+      propertyPath: m_Layer
+      value: 6
       objectReference: {fileID: 0}
     - target: {fileID: -7118799392186863579, guid: 7cc9bf6a95b907b4a88aef7974506dfd, type: 3}
       propertyPath: m_LocalRotation.w
@@ -228,6 +236,18 @@ PrefabInstance:
     - target: {fileID: -6116995364190963110, guid: 7cc9bf6a95b907b4a88aef7974506dfd, type: 3}
       propertyPath: m_LocalRotation.z
       value: 0.00000013734423
+      objectReference: {fileID: 0}
+    - target: {fileID: -5287064036795347611, guid: 7cc9bf6a95b907b4a88aef7974506dfd, type: 3}
+      propertyPath: m_Layer
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: -4834134320425607598, guid: 7cc9bf6a95b907b4a88aef7974506dfd, type: 3}
+      propertyPath: m_Layer
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: -4677573446154639361, guid: 7cc9bf6a95b907b4a88aef7974506dfd, type: 3}
+      propertyPath: m_Layer
+      value: 6
       objectReference: {fileID: 0}
     - target: {fileID: -4036990851124691422, guid: 7cc9bf6a95b907b4a88aef7974506dfd, type: 3}
       propertyPath: m_LocalPosition.x
@@ -301,6 +321,22 @@ PrefabInstance:
       propertyPath: m_LocalRotation.z
       value: 0.52873284
       objectReference: {fileID: 0}
+    - target: {fileID: -2844551417151262798, guid: 7cc9bf6a95b907b4a88aef7974506dfd, type: 3}
+      propertyPath: m_Layer
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: -2475319757700278113, guid: 7cc9bf6a95b907b4a88aef7974506dfd, type: 3}
+      propertyPath: m_Layer
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: -2305939461546955927, guid: 7cc9bf6a95b907b4a88aef7974506dfd, type: 3}
+      propertyPath: m_Layer
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: -2003591739265356537, guid: 7cc9bf6a95b907b4a88aef7974506dfd, type: 3}
+      propertyPath: m_Layer
+      value: 6
+      objectReference: {fileID: 0}
     - target: {fileID: -1922768788536119614, guid: 7cc9bf6a95b907b4a88aef7974506dfd, type: 3}
       propertyPath: m_LocalPosition.x
       value: -0.000000027474016
@@ -328,6 +364,10 @@ PrefabInstance:
     - target: {fileID: -1922768788536119614, guid: 7cc9bf6a95b907b4a88aef7974506dfd, type: 3}
       propertyPath: m_LocalRotation.z
       value: 0.077210136
+      objectReference: {fileID: 0}
+    - target: {fileID: -1525687349176828846, guid: 7cc9bf6a95b907b4a88aef7974506dfd, type: 3}
+      propertyPath: m_Layer
+      value: 6
       objectReference: {fileID: 0}
     - target: {fileID: -1382768057847249067, guid: 7cc9bf6a95b907b4a88aef7974506dfd, type: 3}
       propertyPath: m_LocalPosition.x
@@ -385,6 +425,10 @@ PrefabInstance:
       propertyPath: m_LocalRotation.z
       value: -0.009848755
       objectReference: {fileID: 0}
+    - target: {fileID: 249416606611195253, guid: 7cc9bf6a95b907b4a88aef7974506dfd, type: 3}
+      propertyPath: m_Layer
+      value: 6
+      objectReference: {fileID: 0}
     - target: {fileID: 539814377650072440, guid: 7cc9bf6a95b907b4a88aef7974506dfd, type: 3}
       propertyPath: m_LocalPosition.x
       value: -1.9838678
@@ -392,6 +436,14 @@ PrefabInstance:
     - target: {fileID: 919132149155446097, guid: 7cc9bf6a95b907b4a88aef7974506dfd, type: 3}
       propertyPath: m_Name
       value: BrutusModel
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 7cc9bf6a95b907b4a88aef7974506dfd, type: 3}
+      propertyPath: m_Layer
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: 1880232539584892200, guid: 7cc9bf6a95b907b4a88aef7974506dfd, type: 3}
+      propertyPath: m_Layer
+      value: 6
       objectReference: {fileID: 0}
     - target: {fileID: 1881013937681073052, guid: 7cc9bf6a95b907b4a88aef7974506dfd, type: 3}
       propertyPath: m_LocalRotation.w
@@ -408,6 +460,26 @@ PrefabInstance:
     - target: {fileID: 1881013937681073052, guid: 7cc9bf6a95b907b4a88aef7974506dfd, type: 3}
       propertyPath: m_LocalRotation.z
       value: 0.49370885
+      objectReference: {fileID: 0}
+    - target: {fileID: 1907440171989557608, guid: 7cc9bf6a95b907b4a88aef7974506dfd, type: 3}
+      propertyPath: m_Layer
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: 2405729926325541784, guid: 7cc9bf6a95b907b4a88aef7974506dfd, type: 3}
+      propertyPath: m_Layer
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: 2509131403453814147, guid: 7cc9bf6a95b907b4a88aef7974506dfd, type: 3}
+      propertyPath: m_Layer
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: 2727940259601997318, guid: 7cc9bf6a95b907b4a88aef7974506dfd, type: 3}
+      propertyPath: m_Layer
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: 2914595200632241230, guid: 7cc9bf6a95b907b4a88aef7974506dfd, type: 3}
+      propertyPath: m_Layer
+      value: 6
       objectReference: {fileID: 0}
     - target: {fileID: 3050511170661137171, guid: 7cc9bf6a95b907b4a88aef7974506dfd, type: 3}
       propertyPath: m_LocalRotation.w
@@ -453,9 +525,21 @@ PrefabInstance:
       propertyPath: m_LocalRotation.z
       value: 0.054641396
       objectReference: {fileID: 0}
+    - target: {fileID: 5151250174072455615, guid: 7cc9bf6a95b907b4a88aef7974506dfd, type: 3}
+      propertyPath: m_Layer
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: 5305566738697133121, guid: 7cc9bf6a95b907b4a88aef7974506dfd, type: 3}
+      propertyPath: m_Layer
+      value: 6
+      objectReference: {fileID: 0}
     - target: {fileID: 5615286711312774758, guid: 7cc9bf6a95b907b4a88aef7974506dfd, type: 3}
       propertyPath: m_LocalPosition.x
       value: -1.9864
+      objectReference: {fileID: 0}
+    - target: {fileID: 5682404602141026458, guid: 7cc9bf6a95b907b4a88aef7974506dfd, type: 3}
+      propertyPath: m_Layer
+      value: 6
       objectReference: {fileID: 0}
     - target: {fileID: 5866666021909216657, guid: 7cc9bf6a95b907b4a88aef7974506dfd, type: 3}
       propertyPath: m_Controller
@@ -488,6 +572,30 @@ PrefabInstance:
     - target: {fileID: 7093010906141787483, guid: 7cc9bf6a95b907b4a88aef7974506dfd, type: 3}
       propertyPath: m_LocalRotation.z
       value: -0.4806694
+      objectReference: {fileID: 0}
+    - target: {fileID: 7098220960466837549, guid: 7cc9bf6a95b907b4a88aef7974506dfd, type: 3}
+      propertyPath: m_Layer
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: 8108229337855199529, guid: 7cc9bf6a95b907b4a88aef7974506dfd, type: 3}
+      propertyPath: m_Layer
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: 8173469305760480759, guid: 7cc9bf6a95b907b4a88aef7974506dfd, type: 3}
+      propertyPath: m_Layer
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: 8252949740838779592, guid: 7cc9bf6a95b907b4a88aef7974506dfd, type: 3}
+      propertyPath: m_Layer
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: 8321366832718187197, guid: 7cc9bf6a95b907b4a88aef7974506dfd, type: 3}
+      propertyPath: m_Layer
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: 9015707977200558446, guid: 7cc9bf6a95b907b4a88aef7974506dfd, type: 3}
+      propertyPath: m_Layer
+      value: 6
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

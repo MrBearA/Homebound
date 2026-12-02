@@ -74,7 +74,6 @@ public class BattleManager : MonoBehaviour
         state = BattleState.Acting;
         dog.enabled = false;
         dogAnim.inBattle = true;
-        battleCamera.Begin(dog.transform, enemy.transform);
         battleCamera.thinking = false;                     
         StartCoroutine(WalkToStandoff());                  
     }
@@ -117,6 +116,7 @@ public class BattleManager : MonoBehaviour
         }
         dog.transform.rotation = faceEnemy;
 
+        battleCamera.Begin(dog.transform, enemy.transform);
         battleCamera.thinking = true;                      
         battleUI.SetActive(true);
         timingBar.gameObject.SetActive(false);
