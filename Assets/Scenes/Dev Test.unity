@@ -331,14 +331,14 @@ MonoBehaviour:
     DefaultMode: 2
   DefaultBlend:
     Style: 1
-    Time: 2
+    Time: 0.5
     CustomCurve:
       serializedVersion: 2
       m_Curve: []
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
-  CustomBlends: {fileID: 0}
+  CustomBlends: {fileID: 11400000, guid: 80a825e62869fdf4c8fb8e64eca20fc5, type: 2}
 --- !u!1 &351672367
 GameObject:
   m_ObjectHideFlags: 0

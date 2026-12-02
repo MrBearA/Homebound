@@ -138,6 +138,7 @@ public class BattleManager : MonoBehaviour
         state = BattleState.Acting;
         battleCamera.thinking = false;
         Say(kind + "!  Press E when the bar is almost full!");
+        battleCamera.FocusDog();
 
         yield return StartCoroutine(TimedPress());
 
@@ -147,7 +148,8 @@ public class BattleManager : MonoBehaviour
         float multiplier = BattleRules.Multiplier(kind, enemy.mood);
         float before = enemy.hostility;
         enemy.TakeHit(kind, power * timingBonus);
-        enemy.PlayAnim("Hurt");                          
+        enemy.PlayAnim("Hurt");
+        battleCamera.FocusEnemy();
         float dealt = before - enemy.hostility;
         PopAt("-" + dealt, Color.white, enemy.transform, dealt >= 4f ? 1.5f : 1f);
         RefreshUI();
@@ -155,6 +157,7 @@ public class BattleManager : MonoBehaviour
         if (multiplier == 2f)
         {
             PopAt("WEAK!", Color.yellow, enemy.transform, 1.6f);
+            battleCamera.Shake(0.7f);
             Say("Weakness! " + enemy.displayName + " flinches!");
         }
         else if (multiplier == 0.5f)
@@ -163,7 +166,8 @@ public class BattleManager : MonoBehaviour
             Say("Resisted... " + enemy.displayName + " shrugs it off.");
         }
         yield return new WaitForSeconds(0.6f);
-        dogAnim.PlayOnce("Idle");                         
+        dogAnim.PlayOnce("Idle"); 
+        battleCamera.Home();                        
 
         if (CheckWin()) yield break;
 
@@ -225,30 +229,32 @@ public class BattleManager : MonoBehaviour
         state = BattleState.Acting;
         battleCamera.thinking = false;
         enemy.offBalance = false;
-        dogAnim.PlayOnce("Howl");                         
+        dogAnim.PlayOnce("Howl"); 
+        battleCamera.FocusDog();                        
         popups.Banner("PACK HOWL!", new Color(1f, 0.55f, 0.1f));
         yield return new WaitForSeconds(0.5f);           
 
         float before = enemy.hostility;
         enemy.TakeHit(MoveKind.None, packHowlPower);
-        enemy.PlayAnim("Hurt");                           
+        enemy.PlayAnim("Hurt");
+        battleCamera.FocusEnemy(); 
+        battleCamera.Shake(1f);                           
         PopAt("-" + (before - enemy.hostility), Color.white, enemy.transform, 1.4f);
         RefreshUI();
         Say("PACK HOWL! " + enemy.displayName + " is shaken!");
         yield return new WaitForSeconds(0.6f);
-        dogAnim.PlayOnce("Idle");                         
+        dogAnim.PlayOnce("Idle");
+        battleCamera.Home();                         
 
         if (CheckWin()) yield break;
         enemy.ShowMood();                                 
-        StartEnemyTurn();
-        dog.enabled = false; 
+        StartEnemyTurn(); 
     }
 
     bool CheckWin()
     {
         if (!enemy.respected) return false;
-
-        dog.enabled = true;  
+ 
         state = BattleState.Won;
         enemy.PlayAnim("Respect");                        
         StartCoroutine(RespectBanner());
@@ -289,6 +295,7 @@ public class BattleManager : MonoBehaviour
         Say(enemy.displayName + " is winding up!   " + dodgeKey + " = dodge   " + parryKey + " = parry");
 
         float windup = Random.Range(0.6f, 1.2f);
+        StartCoroutine(battleCamera.PushIn(windup));
         bool flinched = false;
         bool lunged = false;                              
         float t = 0f;
@@ -327,10 +334,13 @@ public class BattleManager : MonoBehaviour
                         damage = 0f;
                         enemy.TakeHit(MoveKind.None, parryCounter);
                         enemy.offBalance = true;
-                        dogAnim.PlayOnce("Parry");                                    
+                        dogAnim.PlayOnce("Parry");            
                         PopAt("PARRY!", Color.cyan, dog.transform, 1.6f);
                         PopAt("-" + parryCounter, Color.white, enemy.transform);
                         result = "PARRY! " + enemy.displayName + " stumbles back!";
+                        battleCamera.FocusDog();
+                        battleCamera.Shake(1f);
+                        StartCoroutine(battleCamera.SlowMo(0.3f, 0.4f)); 
                     }
                     else
                     {
@@ -342,7 +352,8 @@ public class BattleManager : MonoBehaviour
                 if (Keyboard.current[dodgeKey].wasPressedThisFrame)
                 {
                     damage = 0f;
-                    dogAnim.PlayOnce("Dodge");                                        
+                    dogAnim.PlayOnce("Dodge");
+                    battleCamera.FocusDog();                                        
                     PopAt("DODGE", Color.white, dog.transform, 1.2f);
                     result = "Dodged!";
                     break;
@@ -355,7 +366,8 @@ public class BattleManager : MonoBehaviour
         courage -= damage;
         if (damage > 0f)
         {
-            dogAnim.PlayOnce("Hurt");                                                  
+            dogAnim.PlayOnce("Hurt");  
+            battleCamera.Shake(0.5f);                                                
             PopAt("-" + damage, Color.red, dog.transform, 1.3f);
         }
         Say(result);
@@ -363,7 +375,8 @@ public class BattleManager : MonoBehaviour
         if (CheckWin()) yield break;
         yield return new WaitForSeconds(0.8f);
 
-        dogAnim.PlayOnce("Idle");                                                      
+        dogAnim.PlayOnce("Idle"); 
+        battleCamera.Home();                                                     
         enemy.AdvanceMood();                              
         if (enemy.offBalance) enemy.ShowOffBalance();    
         RefreshUI();

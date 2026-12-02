@@ -1,4 +1,6 @@
 using UnityEngine;
+using Unity.Cinemachine;
+using System.Collections;
 
 public class BattleCamera : MonoBehaviour
 {
@@ -7,6 +9,13 @@ public class BattleCamera : MonoBehaviour
     public float swaySpeed = 0.4f;
     public bool thinking;
 
+    [Header("Close-up")]
+    public CinemachineCamera dogCam;
+    public CinemachineCamera enemyCam;
+    public CinemachineImpulseSource shaker;
+    public float pushFov = 25f;
+    float normalFov;
+
     Quaternion baseRotation;
     float swayTime;
 
@@ -14,6 +23,8 @@ public class BattleCamera : MonoBehaviour
     void Start()
     {
         battleCam.SetActive(false);
+        normalFov = enemyCam.Lens.FieldOfView;
+        Home();
     }
 
     public void Begin(Transform dog, Transform enemy)
@@ -26,12 +37,17 @@ public class BattleCamera : MonoBehaviour
         transform.rotation = baseRotation;
 
         swayTime = 0f;
+        dogCam.LookAt = dog;
+        enemyCam.LookAt = enemy;
+        Home();
         battleCam.SetActive(true);
     }
 
     public void End()
     {
         thinking = false;
+        Home();
+        Time.timeScale = 1f;
         battleCam.SetActive(false);
     }
 
@@ -47,4 +63,47 @@ public class BattleCamera : MonoBehaviour
         float angle = Mathf.Sin(swayTime * swaySpeed) * swayAngle;
         transform.rotation = baseRotation * Quaternion.Euler(0f, angle, 0f);
     }
+
+    public void FocusDog()
+    {
+        enemyCam.gameObject.SetActive(false);
+        dogCam.gameObject.SetActive(true);
+    }
+
+    public void FocusEnemy()
+    {
+        dogCam.gameObject.SetActive(false);
+        enemyCam.Lens.FieldOfView = normalFov;
+        enemyCam.gameObject.SetActive(true);
+    }
+
+    public void Home()
+    {
+        dogCam.gameObject.SetActive(false);
+        enemyCam.gameObject.SetActive(false);
+        enemyCam.Lens.FieldOfView = normalFov;
+    }
+
+    public IEnumerator PushIn(float time)
+    {
+        FocusEnemy();
+        for (float t = 0f; t < time; t += Time.deltaTime)
+        {
+            enemyCam.Lens.FieldOfView = Mathf.Lerp(normalFov, pushFov, t / time);
+            yield return null;
+        }
+    }
+
+    public void Shake(float force)
+    {
+        shaker.GenerateImpulseWithForce(force);
+    }
+
+    public IEnumerator SlowMo(float scale, float time)
+    {
+        Time.timeScale = scale;
+        yield return new WaitForSecondsRealtime(time);
+        Time.timeScale = 1f;
+    }
 }
+
