@@ -25,6 +25,7 @@ public class DogAnimation : MonoBehaviour
     void Update()
     {
         if (inBattle) return;   
+        if(animator == null) return;
         Vector3  velocity = controller.velocity;
         velocity.y = 0f;
         float speed = velocity.magnitude;

@@ -42,6 +42,14 @@ public class BattleManager : MonoBehaviour
     public float approachTime = 0.6f;
     public float returnTime = 0.5f;
 
+    [Header("Stagger")]                    // ★ NEW
+    public float weakStagger = 40f;        // ★ NEW: weakness hit
+    public float normalStagger = 15f;      // ★ NEW: normal hit
+    public float resistStagger = 5f;       // ★ NEW: resisted hit
+    public float niceStagger = 10f;        // ★ NEW: extra for NICE timing
+    public float parryStagger = 30f;       // ★ NEW: successful parry
+    public float staggerDecay = 10f;       // ★ NEW: drains after each enemy turn
+
     [Header("UI")]
     public GameObject battleUI;
     public TMP_Text enemyText;
@@ -52,6 +60,7 @@ public class BattleManager : MonoBehaviour
     public Slider timingBar;
     public BattlePopups popups;
     public Slider energyBar;
+    public Slider staggerBar;               // ★ NEW
     public TMP_Text energyText;
     public GameObject movePanel;
     public GameObject tutorialOverlay;
@@ -187,6 +196,12 @@ public class BattleManager : MonoBehaviour
         battleCamera.FocusEnemy();
         float dealt = before - enemy.hostility;
         PopAt("-" + dealt, Color.white, enemy.transform, dealt >= 4f ? 1.5f : 1f);
+
+        float staggerAmount = normalStagger;                        // ★ NEW
+        if (multiplier == 2f) staggerAmount = weakStagger;          // ★ NEW
+        else if (multiplier == 0.5f) staggerAmount = resistStagger; // ★ NEW
+        if (timingBonus > 1f) staggerAmount += niceStagger;         // ★ NEW
+        bool staggered = enemy.AddStagger(staggerAmount);           // ★ NEW
         RefreshUI();
 
         if (multiplier == 2f)
@@ -206,7 +221,7 @@ public class BattleManager : MonoBehaviour
 
         if (CheckWin()) yield break;
 
-        if (multiplier == 2f && !usedOneMore)
+        if (staggered && !usedOneMore)                    // ★ CHANGED: a full stagger bar gives One More, not a weakness hit alone
         {
             usedOneMore = true;
             enemy.offBalance = true;
@@ -379,7 +394,7 @@ public class BattleManager : MonoBehaviour
                     {
                         damage = 0f;
                         enemy.TakeHit(MoveKind.None, parryCounter);
-                        enemy.offBalance = true;
+                        if (enemy.AddStagger(parryStagger)) enemy.offBalance = true; // ★ CHANGED: a parry fills the stagger bar
                         energy = Mathf.Min(energy + parryEnergyGain, maxEnergy);
                         dogAnim.PlayOnce("Parry");            
                         PopAt("PARRY!", Color.cyan, dog.transform, 1.6f);
@@ -446,7 +461,9 @@ public class BattleManager : MonoBehaviour
         }
 
         usedOneMore = false;
+        enemy.stagger = Mathf.Max(enemy.stagger - staggerDecay, 0f); // ★ NEW: stagger drains a bit each round
         energy = Mathf.Min(energy + energyRegen, maxEnergy); // ★ NEW: increase energy regen each turn, up to 4
+        RefreshUI();                                          // ★ NEW: show the drained stagger bar
         battleCamera.thinking = true;
         state = BattleState.PlayerTurn;
         Say("Your turn. " + enemy.displayName + "'s mood changed. (4 = Sniff)"); 
@@ -477,6 +494,7 @@ public class BattleManager : MonoBehaviour
         courageBar.value = courage / maxCourage;
         energyText.text = "Energy " + energy + " / " + maxEnergy;
         energyBar.value = energy / maxEnergy;
+        staggerBar.value = enemy.stagger / enemy.maxStagger;  // ★ NEW
     }
 
     void Say(string message)

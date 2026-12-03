@@ -13,6 +13,8 @@ public class BattleOpponent : MonoBehaviour
     public float hostility;
     public bool respected = false;
     public bool offBalance;
+    public float maxStagger = 100f;   // ★ NEW: fill this bar to knock Brutus off balance
+    public float stagger;             // ★ NEW
 
     private Animator animator;        
     private Material[] mats;          
@@ -81,8 +83,21 @@ public class BattleOpponent : MonoBehaviour
         patternIndex = 0;
         mood = moodPattern[0];
         offBalance = false;
+        stagger = 0f;                              // ★ NEW
         ShowMood();
     }
+
+    // ★ NEW: fill the stagger bar. Returns true when it fills up (then it empties again).
+    public bool AddStagger(float amount)                       // ★ NEW
+    {                                                          // ★ NEW
+        stagger = Mathf.Min(stagger + amount, maxStagger);     // ★ NEW
+        if (stagger >= maxStagger)                             // ★ NEW
+        {                                                      // ★ NEW
+            stagger = 0f;                                      // ★ NEW
+            return true;                                       // ★ NEW
+        }                                                      // ★ NEW
+        return false;                                          // ★ NEW
+    }                                                          // ★ NEW
 
     // ★ CHANGED: the mood now shows as body language instead of stretching and tinting the cube
     public void ShowMood()

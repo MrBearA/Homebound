@@ -6,6 +6,7 @@ public class StrayDog : MonoBehaviour
     public string dogName = "Pip";
     public bool helped = false;
     public float backAwayDistance = 1.5f;
+    public bool wantsCollar = false;
 
     private bool greeted = false;
 
@@ -17,7 +18,23 @@ public class StrayDog : MonoBehaviour
             return false;
         }
 
-        if (food.IsSafe())
+        if (wantsCollar)
+        {
+            if (food.foodName == "Red Collar")
+            {
+                helped = true;
+                GameState.miloHelped = true;
+                UIManager.Instance.Say(dogName, "Woof! Woof! Thank you for the collar!");
+                return true;
+            }
+            else
+            {
+                UIManager.Instance.Say(dogName, "Woof! I want a collar, not a " + food.foodName + "!");
+                return false;
+            }
+        }
+
+        if (food.IsSafe() && !food.notFood)
         {
             helped = true;
             GameState.pipHelped = true;

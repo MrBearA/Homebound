@@ -39,10 +39,20 @@ public class DogEat : MonoBehaviour
             UIManager.Instance.ShowPrompt("Tap E: give to " + nearbyStray.dogName);
         }
         
+        else if (carriedFood != null && carriedFood.notFood)                     // ★ NEW
+        {                                                                         // ★ NEW
+            UIManager.Instance.ShowPrompt("Tap E: drop the " + carriedFood.foodName); // ★ NEW
+        }                                                                         // ★ NEW
+
         else if (carriedFood != null)
         {
             UIManager.Instance.ShowPrompt("Tap E: drop Hold E: eat");
         }
+
+        else if (nearbyfood != null && nearbyfood.notFood)                       // ★ NEW
+        {                                                                         // ★ NEW
+            UIManager.Instance.ShowPrompt("Tap E: pick up the " + nearbyfood.foodName); // ★ NEW
+        }                                                                         // ★ NEW
 
         else if (nearbyfood != null)
         {
@@ -82,13 +92,17 @@ public class DogEat : MonoBehaviour
 
             if (holdTimer >= eatHoldTime && !holdUsed)
             {
-                holdUsed = true;
                 if (carriedFood != null)
                 {
-                    Eat(carriedFood);
+                    if (!carriedFood.notFood)          // ★ CHANGED: never eat a carry-only item
+                    {                                  // ★ NEW
+                        holdUsed = true;               // ★ CHANGED: only counts as a hold when something gets eaten
+                        Eat(carriedFood);
+                    }                                  // ★ NEW
                 }
-                else if (nearbyfood != null)
+                else if (nearbyfood != null && !nearbyfood.notFood) // ★ CHANGED
                 {
+                    holdUsed = true;                   // ★ CHANGED
                     Eat(nearbyfood);
                 }
             }
