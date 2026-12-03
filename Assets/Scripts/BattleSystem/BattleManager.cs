@@ -19,7 +19,11 @@ public class BattleManager : MonoBehaviour
     public float standoffDistance = 3.5f;  
     public Transform standoffPoint; 
     public GameObject blocker;     
-    public float walkInSpeed = 1.5f;         
+    public float walkInSpeed = 1.5f;
+    public float maxEnergy = 6f;
+    public float energy;
+    public float energyRegen = 2f;  
+    public float parryEnergyGain = 1f;       
 
     [Header("Timed Press")]
     public float timingDuration = 0.9f;
@@ -33,7 +37,7 @@ public class BattleManager : MonoBehaviour
     public float parryCounter = 1f;
     public Key dodgeKey = Key.Space;
     public Key parryKey = Key.F;
-    public float attackRange = 2.2f;  // ★ CHANGED: more room to read the parry
+    public float attackRange = 2.2f;  
     public float approachTime = 0.6f;
     public float returnTime = 0.5f;
 
@@ -46,6 +50,8 @@ public class BattleManager : MonoBehaviour
     public Slider courageBar;
     public Slider timingBar;
     public BattlePopups popups;
+    public Slider energyBar;
+    public TMP_Text energyText;
 
     bool moodKnown; 
     bool usedOneMore;
@@ -61,9 +67,9 @@ public class BattleManager : MonoBehaviour
     {
         if (state != BattleState.PlayerTurn) return;
 
-        if (Keyboard.current.digit1Key.wasPressedThisFrame) PlayerMove(MoveKind.Loud, 2f);
-        else if (Keyboard.current.digit2Key.wasPressedThisFrame) PlayerMove(MoveKind.Firm, 2f);
-        else if (Keyboard.current.digit3Key.wasPressedThisFrame) PlayerMove(MoveKind.Gentle, 3f);
+        if (Keyboard.current.digit1Key.wasPressedThisFrame) PlayerMove(MoveKind.Loud, 2f,2f);
+        else if (Keyboard.current.digit2Key.wasPressedThisFrame) PlayerMove(MoveKind.Firm, 2f,1f);
+        else if (Keyboard.current.digit3Key.wasPressedThisFrame) PlayerMove(MoveKind.Gentle, 3f,3f);
         else if (Keyboard.current.digit4Key.wasPressedThisFrame) Sniff();
         else if (Keyboard.current.digit5Key.wasPressedThisFrame && enemy.offBalance) PackHowl();
     }
@@ -72,6 +78,7 @@ public class BattleManager : MonoBehaviour
     {
         enemy.ResetForBattle();
         courage = maxCourage;
+        energy = maxEnergy;
         moodKnown = false;
         usedOneMore = false;
         state = BattleState.Acting;
@@ -142,8 +149,15 @@ public class BattleManager : MonoBehaviour
         return "3";
     }
 
-    void PlayerMove(MoveKind kind, float power)
+    void PlayerMove(MoveKind kind, float power, float cost)
     {
+        if (energy < cost)
+        {
+            Say("Not enough energy! Wait for it to recharge.");
+            return;
+        }
+        energy -= cost;
+        RefreshUI();
         StartCoroutine(DoMove(kind, power));
     }
 
@@ -282,13 +296,13 @@ public class BattleManager : MonoBehaviour
     IEnumerator AfterWin()                                        
     {
         yield return new WaitForSeconds(2.5f);
-        dog.enabled = false;                               // ★ fix: freeze Shebu during the black screen
+        dog.enabled = false;                              
         yield return SceneFader.FadeOut("", enemy.displayName + " steps aside and wanders off to find something to eat.");
         yield return new WaitForSeconds(2f);
         enemy.gameObject.SetActive(false);
         if (blocker != null) blocker.SetActive(false);
         yield return SceneFader.FadeIn();
-        dog.enabled = true;                                // ★ fix: Shebu can walk again
+        dog.enabled = true;                                
     }
 
     IEnumerator RespectBanner()
@@ -357,6 +371,7 @@ public class BattleManager : MonoBehaviour
                         damage = 0f;
                         enemy.TakeHit(MoveKind.None, parryCounter);
                         enemy.offBalance = true;
+                        energy = Mathf.Min(energy + parryEnergyGain, maxEnergy);
                         dogAnim.PlayOnce("Parry");            
                         PopAt("PARRY!", Color.cyan, dog.transform, 1.6f);
                         PopAt("-" + parryCounter, Color.white, enemy.transform);
@@ -422,6 +437,7 @@ public class BattleManager : MonoBehaviour
         }
 
         usedOneMore = false;
+        energy = Mathf.Min(energy + energyRegen, maxEnergy); // ★ NEW: increase energy regen each turn, up to 4
         battleCamera.thinking = true;
         state = BattleState.PlayerTurn;
         Say("Your turn. " + enemy.displayName + "'s mood changed. (4 = Sniff)"); 
@@ -450,6 +466,8 @@ public class BattleManager : MonoBehaviour
         hostilityBar.value = enemy.hostility / enemy.maxHostility;
         courageText.text = "Courage " + courage + " / " + maxCourage;
         courageBar.value = courage / maxCourage;
+        energyText.text = "Energy " + energy + " / " + maxEnergy;
+        energyBar.value = energy / maxEnergy;
     }
 
     void Say(string message)
