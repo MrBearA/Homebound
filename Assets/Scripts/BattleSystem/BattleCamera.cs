@@ -15,6 +15,7 @@ public class BattleCamera : MonoBehaviour
     public CinemachineCamera defendCam;
     public CinemachineImpulseSource shaker;
     public float pushFov = 25f;
+    public float farPushFov = 40f;
     float normalFov;
 
     Quaternion baseRotation;
@@ -86,12 +87,12 @@ public class BattleCamera : MonoBehaviour
         enemyCam.Lens.FieldOfView = normalFov;
     }
 
-    public IEnumerator PushIn(float time)
+    public IEnumerator PushIn(float time, float toFov)
     {
         FocusEnemy();
         for (float t = 0f; t < time; t += Time.deltaTime)
         {
-            enemyCam.Lens.FieldOfView = Mathf.Lerp(normalFov, pushFov, t / time);
+            enemyCam.Lens.FieldOfView = Mathf.Lerp(normalFov, toFov, t / time);
             yield return null;
         }
     }
@@ -114,12 +115,13 @@ public class BattleCamera : MonoBehaviour
         defendCam.gameObject.SetActive(true);
     }
 
-    public void WinShot() // ★ NEW
-    { // ★ NEW
-        Shake(0.5f); // ★ NEW
-        StartCoroutine(SlowMo(0.4f, 0.8f)); // ★ NEW
-        StartCoroutine(PushIn(1.5f)); // ★ NEW
-    } // ★ NEW
+    public void WinShot(bool close) 
+    { 
+        float fov = close ? farPushFov : pushFov;
+        Shake(0.5f); 
+        StartCoroutine(SlowMo(0.4f, 0.8f)); 
+        StartCoroutine(PushIn(1.5f, fov)); 
+    } 
 }
 
 

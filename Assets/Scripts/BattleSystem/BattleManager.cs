@@ -47,6 +47,7 @@ public class BattleManager : MonoBehaviour
     public Slider timingBar;
     public BattlePopups popups;
 
+    bool moodKnown; 
     bool usedOneMore;
     float timingBonus = 1f;
 
@@ -63,6 +64,7 @@ public class BattleManager : MonoBehaviour
         if (Keyboard.current.digit1Key.wasPressedThisFrame) PlayerMove(MoveKind.Loud, 2f);
         else if (Keyboard.current.digit2Key.wasPressedThisFrame) PlayerMove(MoveKind.Firm, 2f);
         else if (Keyboard.current.digit3Key.wasPressedThisFrame) PlayerMove(MoveKind.Gentle, 3f);
+        else if (Keyboard.current.digit4Key.wasPressedThisFrame) Sniff();
         else if (Keyboard.current.digit5Key.wasPressedThisFrame && enemy.offBalance) PackHowl();
     }
 
@@ -70,6 +72,7 @@ public class BattleManager : MonoBehaviour
     {
         enemy.ResetForBattle();
         courage = maxCourage;
+        moodKnown = false;
         usedOneMore = false;
         state = BattleState.Acting;
         dog.enabled = false;
@@ -130,6 +133,13 @@ public class BattleManager : MonoBehaviour
         if (kind == MoveKind.Loud) return "Bark";
         if (kind == MoveKind.Firm) return "HoldGround";
         return "PlayBow";
+    }
+    
+    string MoveKey(MoveKind kind)
+    {
+        if(kind == MoveKind.Loud) return "1";
+        if(kind == MoveKind.Firm) return "2";
+        return "3";
     }
 
     void PlayerMove(MoveKind kind, float power)
@@ -258,7 +268,8 @@ public class BattleManager : MonoBehaviour
     bool CheckWin()
     {
         if (!enemy.respected) return false;
-        battleCamera.WinShot(); // ★ NEW: slow push-in on the win
+        bool close = Vector3.Distance(dog.transform.position, enemy.transform.position) < standoffDistance - 0.5f;
+        battleCamera.WinShot(close); 
         state = BattleState.Won;
         enemy.PlayAnim("Respect");                        
         StartCoroutine(RespectBanner());
@@ -393,7 +404,8 @@ public class BattleManager : MonoBehaviour
         toHome.y = 0f;
         enemy.transform.rotation = Quaternion.LookRotation(toHome);  
         yield return enemy.DashTo(enemyHome, returnTime);                                                     
-        enemy.AdvanceMood();                          
+        enemy.AdvanceMood();
+        moodKnown = false;                          
         if (enemy.offBalance) enemy.ShowOffBalance();    
         RefreshUI();
         Vector3 toDog = dog.transform.position - enemy.transform.position; 
@@ -412,7 +424,7 @@ public class BattleManager : MonoBehaviour
         usedOneMore = false;
         battleCamera.thinking = true;
         state = BattleState.PlayerTurn;
-        Say("Your turn. " + enemy.displayName + " looks " + enemy.mood + ".");
+        Say("Your turn. " + enemy.displayName + "'s mood changed. (4 = Sniff)"); 
     }
 
     IEnumerator EndBattle()
@@ -433,7 +445,8 @@ public class BattleManager : MonoBehaviour
     void RefreshUI()
     {
         string status = enemy.offBalance ? "  OFF BALANCE" : "";
-        enemyText.text = enemy.displayName + "  " + enemy.mood.ToString().ToUpper() + status;
+        string moodText = moodKnown ? enemy.mood.ToString().ToUpper() : "???";
+        enemyText.text = enemy.displayName + "  " + moodText + status;
         hostilityBar.value = enemy.hostility / enemy.maxHostility;
         courageText.text = "Courage " + courage + " / " + maxCourage;
         courageBar.value = courage / maxCourage;
@@ -443,5 +456,19 @@ public class BattleManager : MonoBehaviour
     {
         messageText.text = message;
         Debug.Log(message);
+    }
+
+    void Sniff()
+    {
+        if (moodKnown)
+        {
+            Say("You already know the enemy's mood. Use the appropriate move to exploit it!");
+            return;
+        }
+        moodKnown = true;
+        MoveKind weak = BattleRules.WeakTo(enemy.mood);
+        PopAt(enemy.mood.ToString().ToUpper(), Color.green, enemy.transform, 1.3f);
+        Say("You sniff the air... " + enemy.displayName + " smells " + enemy.mood + ": Weak to " + weak + " (" + MoveKey(weak) + ")!");
+        RefreshUI();
     }
 }
