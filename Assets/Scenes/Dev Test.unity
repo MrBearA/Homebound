@@ -3354,6 +3354,27 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 7009122053215027508, guid: ddeb4e55a4a287c4dbbcd4c66f772be7, type: 3}
   m_PrefabInstance: {fileID: 5118225097282054380}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &5118225097282054382 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 6827994227848084621, guid: ddeb4e55a4a287c4dbbcd4c66f772be7, type: 3}
+  m_PrefabInstance: {fileID: 5118225097282054380}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
+--- !u!1 &5118225097282054383 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 7215279693751156265, guid: ddeb4e55a4a287c4dbbcd4c66f772be7, type: 3}
+  m_PrefabInstance: {fileID: 5118225097282054380}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &5118225097282054384 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 5019295059410496720, guid: ddeb4e55a4a287c4dbbcd4c66f772be7, type: 3}
+  m_PrefabInstance: {fileID: 5118225097282054380}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &6187719452413148503
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -3501,6 +3522,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 1719556049}
     - target: {fileID: 2170024685297525406, guid: 033fab1f27d08084baf7c9a1b97dd512, type: 3}
+      propertyPath: tutorial
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2170024685297525406, guid: 033fab1f27d08084baf7c9a1b97dd512, type: 3}
       propertyPath: enemyText
       value: 
       objectReference: {fileID: 1915850157}
@@ -3508,6 +3533,10 @@ PrefabInstance:
       propertyPath: energyBar
       value: 
       objectReference: {fileID: 343540963}
+    - target: {fileID: 2170024685297525406, guid: 033fab1f27d08084baf7c9a1b97dd512, type: 3}
+      propertyPath: movePanel
+      value: 
+      objectReference: {fileID: 5118225097282054384}
     - target: {fileID: 2170024685297525406, guid: 033fab1f27d08084baf7c9a1b97dd512, type: 3}
       propertyPath: timingBar
       value: 
@@ -3536,6 +3565,14 @@ PrefabInstance:
       propertyPath: hostilityBar
       value: 
       objectReference: {fileID: 618722479}
+    - target: {fileID: 2170024685297525406, guid: 033fab1f27d08084baf7c9a1b97dd512, type: 3}
+      propertyPath: tutorialText
+      value: 
+      objectReference: {fileID: 5118225097282054382}
+    - target: {fileID: 2170024685297525406, guid: 033fab1f27d08084baf7c9a1b97dd512, type: 3}
+      propertyPath: tutorialOverlay
+      value: 
+      objectReference: {fileID: 5118225097282054383}
     - target: {fileID: 3064210220940509555, guid: 033fab1f27d08084baf7c9a1b97dd512, type: 3}
       propertyPath: m_LocalPosition.x
       value: 2.35308

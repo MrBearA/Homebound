@@ -23,7 +23,8 @@ public class BattleManager : MonoBehaviour
     public float maxEnergy = 6f;
     public float energy;
     public float energyRegen = 2f;  
-    public float parryEnergyGain = 1f;       
+    public float parryEnergyGain = 1f;  
+    public bool tutorial = true;     
 
     [Header("Timed Press")]
     public float timingDuration = 0.9f;
@@ -52,9 +53,13 @@ public class BattleManager : MonoBehaviour
     public BattlePopups popups;
     public Slider energyBar;
     public TMP_Text energyText;
+    public GameObject movePanel;
+    public GameObject tutorialOverlay;
+    public TMP_Text tutorialText;
 
     bool moodKnown; 
     bool usedOneMore;
+    int tutorialStep;
     float timingBonus = 1f;
 
     void Start()
@@ -133,6 +138,8 @@ public class BattleManager : MonoBehaviour
         RefreshUI();
         Say("A standoff begins! Your turn.");
         state = BattleState.PlayerTurn;
+        yield return StartCoroutine(Tutorial(0, movePanel, "Press 4 to Sniff first. It's free and shows " + enemy.displayName + "'s mood."));
+        yield return StartCoroutine(Tutorial(1, energyBar.gameObject, "Moves cost Energy. +2 every turn, +1 for a parry."));
     }
 
     string MoveAnim(MoveKind kind)
@@ -219,6 +226,7 @@ public class BattleManager : MonoBehaviour
     {
         timingBonus = 1f;
         timingBar.gameObject.SetActive(true);
+        yield return StartCoroutine(Tutorial(2, timingBar.gameObject, "Press E near the end of the bar: +50% power."));
         float t = 0f;
 
         while (t < timingDuration)
@@ -322,6 +330,7 @@ public class BattleManager : MonoBehaviour
         enemy.offBalance = false;
         yield return new WaitForSeconds(1f);
         Say(enemy.displayName + " is winding up!   " + dodgeKey + " = dodge   " + parryKey + " = parry");
+        yield return StartCoroutine(Tutorial(3, messageText.gameObject, enemy.displayName + " will lunge! Space = dodge. F = parry: hits back, +1 Energy."));
 
         float windup = Random.Range(0.6f, 1.2f);
         battleCamera.FocusDefend();
@@ -474,6 +483,26 @@ public class BattleManager : MonoBehaviour
     {
         messageText.text = message;
         Debug.Log(message);
+    }
+
+    IEnumerator Tutorial(int step, GameObject target, string message)
+    {
+        if (!tutorial || tutorialStep != step) yield break;
+        BattleState before = state;
+        state = BattleState.Acting;
+        Time.timeScale = 0f;
+        Canvas spot = target.AddComponent<Canvas>();
+        spot.overrideSorting = true;
+        spot.sortingOrder = 20;
+        tutorialText.text = message + "\n\n[Enter] to continue.";
+        tutorialOverlay.SetActive(true);
+        yield return null;
+        while (!Keyboard.current.enterKey.wasPressedThisFrame) yield return null;
+        tutorialOverlay.SetActive(false);
+        Destroy(spot);
+        Time.timeScale = 1f;
+        state = before;
+        tutorialStep++;
     }
 
     void Sniff()
