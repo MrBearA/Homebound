@@ -1,6 +1,7 @@
 // ★ NEW FILE: every line below is new.
 using System.Collections;                    // ★ NEW: for the walk-to-battle coroutine
 using UnityEngine;
+using UnityEngine.Rendering;                 // ★ NEW: ShadowCastingMode, for hiding his shadow while faded
 
 // MiloFollow: once Milo has been helped (GameState.miloHelped), he trots behind the player dog.
 // Put it on Milo's root object. His model (with the Animator) is a child.
@@ -22,10 +23,8 @@ public class MiloFollow : MonoBehaviour
     public float backOffset = 1.5f;          // ★ NEW: ...and this far behind him
     public float sideSwitchSpeed = 1.5f;     // ★ NEW: how fast the slot slides to the other side when a wall is in the way
     public float bubbleDistance = 2f;        // ★ NEW: his F bubble shows only when Shebu stands still this close
-    public float viewClearance = 0.6f;       // ★ NEW: keep at least this far from the camera's line of sight to Shebu
-    public float viewDodgeSpeed = 4f;        // ★ NEW: how fast he sidesteps out of that line
-    public float viewSnapDistance = 1.5f;    // ★ NEW: in the line and this close to the camera = jump straight to his side slot
-    public float teleportDistance = 10f;     // ★ CHANGED: further than this = appear behind the dog (out of the camera's view if possible)
+    // ★ CHANGED: viewClearance, viewDodgeSpeed and viewSnapDistance removed: he no longer dodges or snaps out of the camera's view, he fades instead
+    public float teleportDistance = 10f;     // ★ CHANGED: further than this = appear behind the dog, only on a spot the camera can't see
     public float turnSpeed = 10f;
     public float acceleration = 8f;          // how fast he speeds up and slows down
 
@@ -34,6 +33,12 @@ public class MiloFollow : MonoBehaviour
     public float bodyHeight = 0.9f;          // ★ NEW
     public float gravity = -20f;             // ★ NEW: same as DogMovement
     public float stuckTime = 2f;             // ★ NEW: no progress for this long = teleport behind the dog
+
+    [Header("Fade when he blocks the camera")]                          // ★ NEW
+    [Range(0f, 1f)] public float fadeAlpha = 0.25f; // ★ NEW: how see-through he gets (0 = invisible, 1 = solid)
+    public float fadeDistance = 2f;          // ★ NEW: closer than this to the camera = fade
+    public float fadeTime = 0.2f;            // ★ NEW: seconds to fade out or back in
+    public float fadeLineRadius = 0.6f;      // ★ NEW: how thick the camera-to-Shebu line is (plus his body radius)
 
     [Header("Showing up")]
     public bool hideUntilHelped = false;     // true for the follower Milo in later scenes
@@ -67,6 +72,17 @@ public class MiloFollow : MonoBehaviour
     private float sideCheckTimer = 0f;       // ★ NEW
     private float lastSpeed = 0f;            // ★ NEW: Milo's real speed last frame (for the F bubble)
     private float lastDogSpeed = 0f;         // ★ NEW
+    private float teleportRetry = 0f;        // ★ NEW: wait a moment before looking for an off-screen spot again
+
+    // ★ NEW: fade state. While faded his renderers use see-through copies of his materials.
+    private Renderer[] fadeRenderers;        // ★ NEW
+    private Material[][] originalMaterials;  // ★ NEW
+    private Material[][] fadeMaterials;      // ★ NEW
+    private ShadowCastingMode[] originalShadows; // ★ NEW
+    private float currentAlpha = 1f;         // ★ NEW
+    private bool fadeSwapped = false;        // ★ NEW: true while the see-through copies are on
+    private bool fadeBroken = false;         // ★ NEW: fade shader missing, fading switched off
+    private static readonly int AlphaId = Shader.PropertyToID("_Alpha"); // ★ NEW
 
     void Start()
     {
@@ -170,12 +186,17 @@ public class MiloFollow : MonoBehaviour
         toDog.y = 0f;
         float distance = toDog.magnitude;
 
-        if (distance > teleportDistance || transform.position.y < target.position.y - 5f) // ★ CHANGED: also if he fell off the level
+        teleportRetry -= Time.deltaTime;                                       // ★ NEW
+        bool fellOff = transform.position.y < target.position.y - 5f;          // ★ NEW: fell out of the level
+        if ((distance > teleportDistance || fellOff) && teleportRetry <= 0f)   // ★ CHANGED: only too far or fell off; never because of the camera
         {
-            TeleportBehindDog();             // ★ CHANGED: a safe spot behind the dog, out of the camera's view if possible
-            toDog = target.position - transform.position;
-            toDog.y = 0f;
-            distance = toDog.magnitude;
+            if (TeleportBehindDog(fellOff))  // ★ CHANGED: only onto a spot the camera can't see (fell off = any safe spot)
+            {                                                                  // ★ NEW
+                toDog = target.position - transform.position;
+                toDog.y = 0f;
+                distance = toDog.magnitude;
+            }                                                                  // ★ NEW
+            else teleportRetry = 0.25f;                                        // ★ NEW: every spot is on screen: keep following, try again soon
         }
 
         // ★ NEW: how fast the dog is really going, and is that a run?
@@ -199,29 +220,7 @@ public class MiloFollow : MonoBehaviour
         toSlot.y = 0f;                                                         // ★ NEW
         float slotDistance = toSlot.magnitude;                                 // ★ NEW
 
-        // ★ NEW: standing between the camera and Shebu? Pick the slot that's out of the view, and snap there if he's right in the camera's face
-        Vector3 viewEscape = Vector3.zero;                                     // ★ NEW
-        Camera viewCam = Camera.main;                                          // ★ NEW
-        if (viewCam != null && InCameraView(viewCam, transform.position, out Vector3 lineSide, out float camDistance)) // ★ NEW
-        {                                                                      // ★ NEW
-            int clearSide = ViewGap(viewCam, SlotPosition(sideWanted)) >= ViewGap(viewCam, SlotPosition(-sideWanted)) ? sideWanted : -sideWanted; // ★ NEW
-            if (clearSide != sideWanted && !SlotBlocked(clearSide)) { sideWanted = clearSide; sideValue = clearSide; } // ★ NEW: no slow slide through the middle
-            slot = SlotPosition(sideValue);                                    // ★ NEW
-            if (camDistance < viewSnapDistance && SnapToSlot(slot))            // ★ NEW: right in front of the lens: just be at his slot
-            {                                                                  // ★ NEW
-                toSlot = Vector3.zero;                                         // ★ NEW
-                slotDistance = 0f;                                             // ★ NEW
-            }                                                                  // ★ NEW
-            else                                                               // ★ NEW: otherwise a quick sidestep toward the side his slot is on
-            {                                                                  // ★ NEW
-                toSlot = slot - transform.position;                            // ★ NEW
-                toSlot.y = 0f;                                                 // ★ NEW
-                slotDistance = toSlot.magnitude;                               // ★ NEW
-                float slotSide = Vector3.Dot(toSlot, lineSide);                // ★ NEW
-                viewEscape = lineSide * (slotSide >= 0f ? 1f : -1f) * viewDodgeSpeed * Time.deltaTime; // ★ NEW
-                moving = true;                                                 // ★ NEW
-            }                                                                  // ★ NEW
-        }                                                                      // ★ NEW
+        // ★ CHANGED: the camera sidestep/snap is gone. In the camera's way he just keeps following and fades (see LateUpdate).
 
         // ★ NEW: fallen far behind -> catch up until he's close again
         if (distance > catchUpDistance) catchingUp = true;                     // ★ NEW
@@ -248,7 +247,6 @@ public class MiloFollow : MonoBehaviour
             step = toSlot / slotDistance * Mathf.Min(speed * Time.deltaTime, slotDistance); // ★ CHANGED
             step = KeepGap(step, dogWalk);                                     // ★ NEW: never inside minGap, never into Shebu
         }
-        if (viewEscape != Vector3.zero) step = KeepGap(step + viewEscape, viewDodgeSpeed); // ★ NEW: sidestep out of the camera's view of Shebu
 
         // ★ CHANGED: face where he's going; standing still = face the same way as Shebu
         if (step.sqrMagnitude > 0.000001f)                                     // ★ NEW
@@ -273,7 +271,10 @@ public class MiloFollow : MonoBehaviour
         // ★ NEW: stuck = he wants to move but a wall keeps him (almost) still
         if (moving && step.magnitude > 0.001f && moved.magnitude < step.magnitude * 0.25f) stuckTimer += Time.deltaTime; // ★ NEW
         else stuckTimer = 0f;                                                  // ★ NEW
-        if (stuckTimer > stuckTime) TeleportBehindDog();                       // ★ NEW
+        if (stuckTimer > stuckTime && teleportRetry <= 0f)                     // ★ CHANGED
+        {                                                                      // ★ NEW
+            if (!TeleportBehindDog(false)) teleportRetry = 0.25f;              // ★ CHANGED: only onto an off-screen spot
+        }                                                                      // ★ NEW
     }
 
     // ★ NEW: a step that would bring him closer than minGap loses its "toward Shebu" part (he slides around him),
@@ -296,46 +297,132 @@ public class MiloFollow : MonoBehaviour
         return step;                                                           // ★ NEW
     }                                                                          // ★ NEW
 
-    // ★ NEW: is a body at "feet" inside the camera's line of sight to Shebu (between the two)?
-    // ★ NEW: lineSide = flat direction across that line, toward where he stands now. camDistance = how far he is from the camera.
-    bool InCameraView(Camera cam, Vector3 feet, out Vector3 lineSide, out float camDistance) // ★ NEW
+    // ★ CHANGED: InCameraView, ViewGap and SnapToSlot removed (no more dodging the camera)
+
+    // ★ NEW: after the camera has moved this frame: fade him out while he blocks the view, back in when he's clear.
+    void LateUpdate()                                                          // ★ NEW
     {                                                                          // ★ NEW
+        if (fadeBroken) return;                                                // ★ NEW
+        bool inBattle = battle != null && battle.state != BattleState.Idle;    // ★ NEW
+        bool inWay = !inBattle && !Talker.talking && BlocksCamera();           // ★ NEW: never faded in battles or talks
+        float wantAlpha = inWay ? fadeAlpha : 1f;                              // ★ NEW
+        float rate = (1f - fadeAlpha) / Mathf.Max(fadeTime, 0.01f);            // ★ NEW: full fade takes fadeTime seconds
+        currentAlpha = Mathf.MoveTowards(currentAlpha, wantAlpha, rate * Time.deltaTime); // ★ NEW: smooth, no popping
+
+        if (currentAlpha < 0.999f)                                             // ★ NEW
+        {                                                                      // ★ NEW
+            if (!fadeSwapped && !SwapToFade()) return;                         // ★ NEW
+            for (int i = 0; i < fadeMaterials.Length; i++)                     // ★ NEW
+                foreach (Material m in fadeMaterials[i]) m.SetFloat(AlphaId, currentAlpha); // ★ NEW
+        }                                                                      // ★ NEW
+        else if (fadeSwapped) SwapBack();                                      // ★ NEW: fully back: his real materials and shadow again
+    }                                                                          // ★ NEW
+
+    // ★ NEW: is he inside a capsule from the camera to Shebu, or right next to the camera?
+    bool BlocksCamera()                                                        // ★ NEW
+    {                                                                          // ★ NEW
+        if (target == null) return false;                                      // ★ NEW
+        Camera cam = Camera.main;                                              // ★ NEW
+        if (cam == null) return false;                                         // ★ NEW
         Vector3 a = cam.transform.position;                                    // ★ NEW
-        Vector3 b = target.position + Vector3.up * 0.3f;                       // ★ NEW: Shebu's body
-        Vector3 body = feet + Vector3.up * bodyHeight * 0.5f;                  // ★ NEW
-        Vector3 ab = b - a;                                                    // ★ NEW
+        Vector3 body = transform.position + Vector3.up * bodyHeight * 0.5f;    // ★ NEW
+        if (Vector3.Distance(a, body) < fadeDistance) return true;             // ★ NEW: right in the camera's face
+        Vector3 ab = target.position + Vector3.up * 0.3f - a;                  // ★ NEW: to Shebu's body
         float t = Vector3.Dot(body - a, ab) / Mathf.Max(ab.sqrMagnitude, 0.0001f); // ★ NEW
-        camDistance = Vector3.Distance(a, body);                               // ★ NEW
-        Vector3 flat = ab;                                                     // ★ NEW
-        flat.y = 0f;                                                           // ★ NEW
-        lineSide = flat.sqrMagnitude > 0.0001f ? Vector3.Cross(Vector3.up, flat.normalized) : Vector3.right; // ★ NEW
-        Vector3 closest = a + ab * Mathf.Clamp01(t);                           // ★ NEW
-        if (Vector3.Dot(body - closest, lineSide) < 0f) lineSide = -lineSide;  // ★ NEW
-        if (t <= 0f || t >= 0.95f) return false;                               // ★ NEW: behind the camera, or level with / past Shebu
-        return Vector3.Distance(body, closest) < viewClearance + bodyRadius;   // ★ NEW
+        if (t <= 0f || t >= 1f) return false;                                  // ★ NEW: behind the camera or past Shebu
+        return Vector3.Distance(body, a + ab * t) < fadeLineRadius + bodyRadius; // ★ NEW
     }                                                                          // ★ NEW
 
-    // ★ NEW: how far a spot is from the camera's line to Shebu (bigger = more out of the way).
-    float ViewGap(Camera cam, Vector3 spot)                                    // ★ NEW
+    // ★ NEW: put the see-through copies on and hide his shadow. Copies are made the first time.
+    bool SwapToFade()                                                          // ★ NEW
     {                                                                          // ★ NEW
-        Vector3 a = cam.transform.position;                                    // ★ NEW
-        Vector3 ab = target.position + Vector3.up * 0.3f - a;                  // ★ NEW
-        Vector3 body = spot + Vector3.up * bodyHeight * 0.5f;                  // ★ NEW
-        float t = Mathf.Clamp01(Vector3.Dot(body - a, ab) / Mathf.Max(ab.sqrMagnitude, 0.0001f)); // ★ NEW
-        return Vector3.Distance(body, a + ab * t);                             // ★ NEW
-    }                                                                          // ★ NEW
-
-    // ★ NEW: put him on his slot at once, if there's floor and room there. Returns false if he can't go.
-    bool SnapToSlot(Vector3 slot)                                              // ★ NEW
-    {                                                                          // ★ NEW
-        if (!GroundBelow(slot + Vector3.up * 1.5f, out float floor)) return false; // ★ NEW
-        if (Mathf.Abs(floor - transform.position.y) > 1f) return false;        // ★ NEW: a step up or a drop: walk instead
-        slot.y = floor;                                                        // ★ NEW
-        if (!SpaceIsFree(slot)) return false;                                  // ★ NEW
-        if (Blocked(target.position + Vector3.up * 0.3f, slot + Vector3.up * 0.4f)) return false; // ★ NEW: never through a wall
-        PlaceAt(slot);                                                         // ★ NEW
-        speed = 0f;                                                            // ★ NEW
+        if (fadeRenderers == null && !BuildFadeMaterials()) { fadeBroken = true; return false; } // ★ NEW
+        for (int i = 0; i < fadeRenderers.Length; i++)                         // ★ NEW
+        {                                                                      // ★ NEW
+            if (fadeRenderers[i] == null) continue;                            // ★ NEW
+            originalMaterials[i] = fadeRenderers[i].sharedMaterials;           // ★ NEW: in case something changed them since
+            originalShadows[i] = fadeRenderers[i].shadowCastingMode;           // ★ NEW
+            fadeRenderers[i].sharedMaterials = fadeMaterials[i];               // ★ NEW
+            fadeRenderers[i].shadowCastingMode = ShadowCastingMode.Off;        // ★ NEW
+        }                                                                      // ★ NEW
+        fadeSwapped = true;                                                    // ★ NEW
         return true;                                                           // ★ NEW
+    }                                                                          // ★ NEW
+
+    // ★ NEW: his real materials and shadow back.
+    void SwapBack()                                                            // ★ NEW
+    {                                                                          // ★ NEW
+        for (int i = 0; i < fadeRenderers.Length; i++)                         // ★ NEW
+        {                                                                      // ★ NEW
+            if (fadeRenderers[i] == null) continue;                            // ★ NEW
+            fadeRenderers[i].sharedMaterials = originalMaterials[i];           // ★ NEW
+            fadeRenderers[i].shadowCastingMode = originalShadows[i];           // ★ NEW
+        }                                                                      // ★ NEW
+        fadeSwapped = false;                                                   // ★ NEW
+    }                                                                          // ★ NEW
+
+    // ★ NEW: the toon shader has no dither fade, so each of his materials gets a see-through copy
+    // ★ NEW: (Homebound/MiloFade, in Assets/Resources) with the same base and shade colours.
+    bool BuildFadeMaterials()                                                  // ★ NEW
+    {                                                                          // ★ NEW
+        Shader fadeShader = Shader.Find("Homebound/MiloFade");                 // ★ NEW
+        if (fadeShader == null)                                                // ★ NEW
+        {                                                                      // ★ NEW
+            Debug.LogWarning("MiloFollow: shader Homebound/MiloFade not found, Milo won't fade."); // ★ NEW
+            return false;                                                      // ★ NEW
+        }                                                                      // ★ NEW
+        Transform model = animator != null ? animator.transform : transform;   // ★ NEW: only his body, never the talk bubble
+        System.Collections.Generic.List<Renderer> list = new System.Collections.Generic.List<Renderer>(); // ★ NEW
+        foreach (Renderer r in model.GetComponentsInChildren<Renderer>(true))  // ★ NEW
+            if (r is SkinnedMeshRenderer || r is MeshRenderer) list.Add(r);    // ★ NEW
+        fadeRenderers = list.ToArray();                                        // ★ NEW
+        originalMaterials = new Material[fadeRenderers.Length][];              // ★ NEW
+        originalShadows = new ShadowCastingMode[fadeRenderers.Length];         // ★ NEW
+        fadeMaterials = new Material[fadeRenderers.Length][];                  // ★ NEW
+        for (int i = 0; i < fadeRenderers.Length; i++)                         // ★ NEW
+        {                                                                      // ★ NEW
+            Material[] src = fadeRenderers[i].sharedMaterials;                 // ★ NEW
+            fadeMaterials[i] = new Material[src.Length];                       // ★ NEW
+            for (int j = 0; j < src.Length; j++) fadeMaterials[i][j] = MakeFadeCopy(fadeShader, src[j]); // ★ NEW
+        }                                                                      // ★ NEW
+        return true;                                                           // ★ NEW
+    }                                                                          // ★ NEW
+
+    // ★ NEW: one see-through copy: same colours (and texture, if any) as the toon material.
+    Material MakeFadeCopy(Shader fadeShader, Material src)                     // ★ NEW
+    {                                                                          // ★ NEW
+        Material m = new Material(fadeShader);                                 // ★ NEW
+        m.name = (src != null ? src.name : "Milo") + " (Fade)";                // ★ NEW
+        if (src == null) return m;                                             // ★ NEW
+        Color baseCol = src.HasProperty("_BaseColor") ? src.GetColor("_BaseColor") : (src.HasProperty("_Color") ? src.GetColor("_Color") : Color.white); // ★ NEW
+        Color shadeCol = src.HasProperty("_1st_ShadeColor") ? src.GetColor("_1st_ShadeColor") : baseCol * 0.7f; // ★ NEW
+        m.SetColor("_BaseColor", baseCol);                                     // ★ NEW
+        m.SetColor("_ShadeColor", shadeCol);                                   // ★ NEW
+        if (src.HasProperty("_BaseColor_Step")) m.SetFloat("_ShadeStep", src.GetFloat("_BaseColor_Step")); // ★ NEW
+        Texture tex = src.HasProperty("_MainTex") ? src.GetTexture("_MainTex") : null; // ★ NEW
+        if (tex == null && src.HasProperty("_BaseMap")) tex = src.GetTexture("_BaseMap"); // ★ NEW
+        if (tex != null)                                                       // ★ NEW
+        {                                                                      // ★ NEW
+            m.SetTexture("_BaseMap", tex);                                     // ★ NEW
+            m.SetTextureScale("_BaseMap", src.HasProperty("_MainTex") ? src.GetTextureScale("_MainTex") : Vector2.one);   // ★ NEW
+            m.SetTextureOffset("_BaseMap", src.HasProperty("_MainTex") ? src.GetTextureOffset("_MainTex") : Vector2.zero); // ★ NEW
+        }                                                                      // ★ NEW
+        return m;                                                              // ★ NEW
+    }                                                                          // ★ NEW
+
+    // ★ NEW: tidy up the copies made at runtime.
+    void OnDestroy()                                                           // ★ NEW
+    {                                                                          // ★ NEW
+        if (fadeMaterials == null) return;                                     // ★ NEW
+        foreach (Material[] set in fadeMaterials)                              // ★ NEW
+            foreach (Material m in set) if (m != null) Destroy(m);             // ★ NEW
+    }                                                                          // ★ NEW
+
+    // ★ NEW: switched off (scene change, cutscene): never leave him see-through.
+    void OnDisable()                                                           // ★ NEW
+    {                                                                          // ★ NEW
+        if (fadeSwapped) SwapBack();                                           // ★ NEW
+        currentAlpha = 1f;                                                     // ★ NEW
     }                                                                          // ★ NEW
 
     // ★ NEW: Shebu's facing, flat.
@@ -396,8 +483,9 @@ public class MiloFollow : MonoBehaviour
         stuckTimer = 0f;                                                       // ★ NEW
     }                                                                          // ★ NEW
 
-    // ★ NEW: try spots behind and around the dog. Best = free floor the dog can see/reach that the camera can't see.
-    void TeleportBehindDog()                                                   // ★ NEW
+    // ★ CHANGED: try spots behind and around the dog: free floor the dog can reach that the camera can't see.
+    // ★ CHANGED: returns false (and doesn't move him) if every spot is on screen, unless anySpot is true (he fell out of the level).
+    bool TeleportBehindDog(bool anySpot)                                       // ★ CHANGED
     {                                                                          // ★ NEW
         Camera cam = Camera.main;                                              // ★ NEW
         float dogFloor = GroundBelow(target.position + Vector3.up * 0.5f, out float y) ? y : target.position.y; // ★ NEW
@@ -424,10 +512,11 @@ public class MiloFollow : MonoBehaviour
                 {                                                              // ★ NEW
                     PlaceAt(p);                                                // ★ NEW
                     FaceDog();                                                 // ★ NEW
-                    return;                                                    // ★ NEW
+                    return true;                                               // ★ CHANGED
                 }                                                              // ★ NEW
             }                                                                  // ★ NEW
         }                                                                      // ★ NEW
+        if (!anySpot) return false;                                            // ★ NEW: every spot is on screen: no teleport, he keeps following
         if (!haveFallback)                                                     // ★ NEW: no good spot at all: just behind the dog
         {                                                                      // ★ NEW
             fallback = target.position + back * followDistance;                // ★ NEW
@@ -435,6 +524,7 @@ public class MiloFollow : MonoBehaviour
         }                                                                      // ★ NEW
         PlaceAt(fallback);                                                     // ★ NEW
         FaceDog();                                                             // ★ NEW
+        return true;                                                           // ★ NEW
     }                                                                          // ★ NEW
 
     void FaceDog()                                                             // ★ NEW
