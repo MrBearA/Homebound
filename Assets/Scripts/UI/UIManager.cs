@@ -15,6 +15,7 @@ public class UIManager : MonoBehaviour
 
 
     private float dialogueTimer = 0f;
+    private TMPro.TMP_Text continueHint;    // ★ NEW: the small "F ►" at the bottom-right of the dialogue box
 
     void Awake()
     {
@@ -24,6 +25,7 @@ public class UIManager : MonoBehaviour
     void Start()
     {
         HidePrompt();
+        MakeContinueHint();                 // ★ NEW
         dialoguePanel.SetActive(false);
         endScreen.SetActive(false);
     }
@@ -44,9 +46,43 @@ public class UIManager : MonoBehaviour
         speakerText.text = speaker;
         dialogueText.text = message;
         dialoguePanel.SetActive(true);
+        if (continueHint != null) continueHint.gameObject.SetActive(false); // ★ NEW: timed messages close by themselves
 
         dialogueTimer = dialogueTime;
     }
+
+    // ★ NEW: a Talker line. It stays up (no timer) until the Talker closes it; shows "F ►".
+    public void SayAndWait(string speaker, string message)                    // ★ NEW
+    {                                                                          // ★ NEW
+        speakerText.text = speaker;                                            // ★ NEW
+        dialogueText.text = message;                                           // ★ NEW
+        dialoguePanel.SetActive(true);                                         // ★ NEW
+        if (continueHint != null) continueHint.gameObject.SetActive(true);     // ★ NEW
+        dialogueTimer = 0f;                                                    // ★ NEW: no auto-close
+    }                                                                          // ★ NEW
+
+    public void CloseDialogue()                                                // ★ NEW
+    {                                                                          // ★ NEW
+        dialogueTimer = 0f;                                                    // ★ NEW
+        dialoguePanel.SetActive(false);                                        // ★ NEW
+        if (continueHint != null) continueHint.gameObject.SetActive(false);    // ★ NEW
+    }                                                                          // ★ NEW
+
+    // ★ NEW: copy the dialogue text's style for the hint, so it needs no setup in the scene.
+    void MakeContinueHint()                                                    // ★ NEW
+    {                                                                          // ★ NEW
+        continueHint = Instantiate(dialogueText, dialoguePanel.transform);     // ★ NEW
+        continueHint.name = "ContinueHint";                                    // ★ NEW
+        RectTransform r = continueHint.rectTransform;                          // ★ NEW
+        r.anchorMin = r.anchorMax = r.pivot = new Vector2(1f, 0f);             // ★ NEW: bottom-right corner
+        r.sizeDelta = new Vector2(120f, 36f);                                  // ★ NEW
+        r.anchoredPosition = new Vector2(-18f, 10f);                           // ★ NEW
+        continueHint.text = "F ►";                                        // ★ NEW: "F ►"
+        continueHint.fontSize = 24f;                                           // ★ NEW
+        continueHint.alignment = TMPro.TextAlignmentOptions.BottomRight;       // ★ NEW
+        continueHint.color = new Color(1f, 0.84f, 0.31f);                      // ★ NEW
+        continueHint.gameObject.SetActive(false);                              // ★ NEW
+    }                                                                          // ★ NEW
 
     void Update()
     {

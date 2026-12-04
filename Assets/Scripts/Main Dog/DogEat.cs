@@ -58,7 +58,9 @@ public class DogEat : MonoBehaviour
         {
             UIManager.Instance.ShowPrompt("Tap E: pick up the: " + nearbyfood.foodName + " Hold E: eat the:  " + nearbyfood.foodName);
         }
-        
+
+        // ★ CHANGED: the "F: talk to ..." prompt is gone; the F bubble above the NPC shows it now (TalkBubble)
+
         else
         {
             UIManager.Instance.HidePrompt();
@@ -213,7 +215,7 @@ public class DogEat : MonoBehaviour
         if (stray != null)
         {
             nearbyStray = stray;
-            stray.Greet();
+            if (stray.questWhenNear && !stray.helped) QuestLog.Add(stray.quest); // ★ NEW: e.g. Pip asks for food
         }
     }
 

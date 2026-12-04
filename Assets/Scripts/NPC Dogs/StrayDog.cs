@@ -7,8 +7,8 @@ public class StrayDog : MonoBehaviour
     public bool helped = false;
     public float backAwayDistance = 1.5f;
     public bool wantsCollar = false;
-
-    private bool greeted = false;
+    public string quest = "";               // ★ NEW: this dog's side quest, finished when helped
+    public bool questWhenNear = false;      // ★ NEW: true = the quest starts the first time the dog walks near
 
     public bool ReceiveFood(FoodItem food)
     {
@@ -24,6 +24,7 @@ public class StrayDog : MonoBehaviour
             {
                 helped = true;
                 GameState.miloHelped = true;
+                QuestLog.Complete(quest);   // ★ NEW
                 UIManager.Instance.Say(dogName, "Woof! Woof! Thank you for the collar!");
                 return true;
             }
@@ -38,6 +39,7 @@ public class StrayDog : MonoBehaviour
         {
             helped = true;
             GameState.pipHelped = true;
+            QuestLog.Complete(quest);       // ★ NEW
             UIManager.Instance.Say(dogName, "Happy eating the " + food.foodName + "! Thank you for helping me!");
             return true;
         }
@@ -50,22 +52,5 @@ public class StrayDog : MonoBehaviour
 
         UIManager.Instance.Say(dogName, " Sniffs the " + food.foodName + " Yuck so gross..");
         return false;
-    }
-
-    public void Greet()
-    {
-        if(!greeted)
-        {
-            UIManager.Instance.Say(dogName, "  Woof! Woof!");
-            greeted = true;
-        }
-        else
-        {
-            if(helped)
-            {
-                UIManager.Instance.Say(dogName, "Woof! Thanks for helping me!");
-            }
-        }
-
     }
 }

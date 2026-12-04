@@ -14,6 +14,7 @@ public static class GameState
         memoriesFound = 0;
         miloHelped = false;
         pipHelped = false;
+        QuestLog.Clear();          // ★ NEW
     }
 
     // Replaces "{name}" in a line of text with the dog's name.
