@@ -1,5 +1,6 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 // Talker: put this on a trigger zone around an NPC. While the dog is inside,
 // the NPC says each line, one after another.
@@ -8,12 +9,24 @@ public class Talker : MonoBehaviour
     public string speakerName = "Someone";
     [TextArea] public string[] lines;
     public static bool talking = false;
+    [TextArea] public string[] helpedLines;
+    public StrayDog stray;
+    bool dogNear;
+    DogMovement dog;
 
     void OnTriggerEnter(Collider other)
     {
         if (other.GetComponent<DogMovement>() != null && lines != null && lines.Length > 0)
         {
-            StopAllCoroutines();
+            dogNear = true;
+            dog = other.GetComponent<DogMovement>();
+        }
+    }
+
+    void Update()
+    {
+        if (dogNear && dog.enabled && !talking && Keyboard.current.fKey.wasPressedThisFrame)
+        {
             StartCoroutine(SayLines());
         }
     }
@@ -23,16 +36,22 @@ public class Talker : MonoBehaviour
         if (other.GetComponent<DogMovement>() != null)
         {
             StopAllCoroutines();
-            talking = false;  // the dog walked away, so stop talking
+            dogNear = false;
+            talking = false; 
         }
     }
 
     IEnumerator SayLines()
     {
         talking = true;
-        for (int i = 0; i < lines.Length; i++)
+        string[] talkLines = lines;
+        if(stray != null && stray.helped)
         {
-            UIManager.Instance.Say(speakerName, GameState.Format(lines[i]));
+            talkLines = helpedLines;
+        }
+        for (int i = 0; i < talkLines.Length; i++)
+        {
+            UIManager.Instance.Say(speakerName, GameState.Format(talkLines[i]));
             yield return new WaitForSeconds(UIManager.Instance.dialogueTime);
         }
         talking = false;

@@ -1,4 +1,5 @@
 // ★ NEW FILE: every line below is new.
+using System.Collections;                    // ★ NEW: for the walk-to-battle coroutine
 using UnityEngine;
 
 // MiloFollow: once Milo has been helped (GameState.miloHelped), he trots behind the player dog.
@@ -33,6 +34,7 @@ public class MiloFollow : MonoBehaviour
     private bool solidsOff = false;
     private Vector3 lastPosition;
     private RaycastHit[] hits = new RaycastHit[8];
+    private bool battleWalking = false;      // ★ NEW: true while BattleManager walks him to his battle spot
 
     void Start()
     {
@@ -70,6 +72,7 @@ public class MiloFollow : MonoBehaviour
         bool inBattle = battle != null && battle.state != BattleState.Idle;
         if (!GameState.miloHelped || inBattle)
         {
+            if (battleWalking) return;       // ★ NEW: the battle walk drives him; following stays paused
             moving = false;
             speed = 0f;
             Animate(0f);
@@ -117,6 +120,61 @@ public class MiloFollow : MonoBehaviour
         lastPosition = transform.position;
         Animate(actualSpeed);
     }
+
+    // ★ NEW: BattleManager calls this at the start of a battle. Milo walks to his spot,
+    // ★ NEW: turns to face the enemy and idles. Following resumes when the battle goes back to Idle.
+    public void JoinBattle(Vector3 spot, Transform faceTarget)                 // ★ NEW
+    {                                                                          // ★ NEW
+        StopAllCoroutines();                                                   // ★ NEW
+        StartCoroutine(WalkToBattleSpot(spot, faceTarget));                    // ★ NEW
+    }                                                                          // ★ NEW
+
+    IEnumerator WalkToBattleSpot(Vector3 spot, Transform faceTarget)           // ★ NEW
+    {                                                                          // ★ NEW
+        battleWalking = true;                                                  // ★ NEW
+        moving = false;                                                        // ★ NEW
+        speed = 0f;                                                            // ★ NEW
+        if (animator != null)                                                  // ★ NEW
+        {                                                                      // ★ NEW
+            PlayState("Walk");                                                 // ★ NEW
+            animator.speed = walkSpeed / walkAnimSpeed;                        // ★ NEW
+        }                                                                      // ★ NEW
+        float t = 0f;                                                          // ★ NEW
+        while (t < 4f)                                                         // ★ NEW: safety limit, like the dog's walk-in
+        {                                                                      // ★ NEW
+            Vector3 toSpot = spot - transform.position;                        // ★ NEW
+            toSpot.y = 0f;                                                     // ★ NEW
+            if (toSpot.magnitude < 0.1f) break;                                // ★ NEW: arrived
+            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(toSpot), turnSpeed * Time.deltaTime); // ★ NEW
+            transform.position += toSpot.normalized * Mathf.Min(walkSpeed * Time.deltaTime, toSpot.magnitude); // ★ NEW
+            SnapToGround();                                                    // ★ NEW
+            t += Time.deltaTime;                                               // ★ NEW
+            yield return null;                                                 // ★ NEW
+        }                                                                      // ★ NEW
+
+        if (animator != null)                                                  // ★ NEW
+        {                                                                      // ★ NEW
+            PlayState("Idle");                                                 // ★ NEW
+            animator.speed = 1f;                                               // ★ NEW
+        }                                                                      // ★ NEW
+        if (faceTarget != null)                                                // ★ NEW
+        {                                                                      // ★ NEW
+            Vector3 look = faceTarget.position - transform.position;           // ★ NEW
+            look.y = 0f;                                                       // ★ NEW
+            if (look.sqrMagnitude > 0.001f)                                    // ★ NEW
+            {                                                                  // ★ NEW
+                Quaternion face = Quaternion.LookRotation(look);               // ★ NEW
+                for (float f = 0f; f < 0.3f; f += Time.deltaTime)              // ★ NEW
+                {                                                              // ★ NEW
+                    transform.rotation = Quaternion.Slerp(transform.rotation, face, 12f * Time.deltaTime); // ★ NEW
+                    yield return null;                                         // ★ NEW
+                }                                                              // ★ NEW
+                transform.rotation = face;                                     // ★ NEW
+            }                                                                  // ★ NEW
+        }                                                                      // ★ NEW
+        lastPosition = transform.position;                                     // ★ NEW
+        battleWalking = false;                                                 // ★ NEW
+    }                                                                          // ★ NEW
 
     // Same Idle / Walk / Run rules as DogAnimation.
     void Animate(float actualSpeed)

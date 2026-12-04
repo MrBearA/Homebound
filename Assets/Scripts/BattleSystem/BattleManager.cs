@@ -24,7 +24,13 @@ public class BattleManager : MonoBehaviour
     public float energy;
     public float energyRegen = 2f;  
     public float parryEnergyGain = 1f;  
-    public bool tutorial = true;     
+    public bool tutorial = true;
+
+    [Header("Milo")]                        // ★ NEW
+    public MiloFollow milo;                 // ★ NEW: joins the battle once he's been helped
+    public Transform miloSpot;              // ★ NEW: beside and a bit behind Shebu's standoff point
+    public float miloCourageBonus = 4f;     // ★ NEW: extra max Courage while Milo is in the battle
+    public GameObject miloMoveRow;          // ★ NEW: the "6 Street Smarts" row, shown only with Milo
 
     [Header("Timed Press")]
     public float timingDuration = 0.9f;
@@ -70,11 +76,15 @@ public class BattleManager : MonoBehaviour
     bool usedOneMore;
     int tutorialStep;
     float timingBonus = 1f;
+    float baseMaxCourage;                   // ★ NEW: maxCourage without Milo, so the bonus never stacks
+    bool miloInBattle;                      // ★ NEW
 
     void Start()
     {
         state = BattleState.Idle;
         battleUI.SetActive(false);
+        baseMaxCourage = maxCourage;        // ★ NEW
+        if (miloMoveRow != null) miloMoveRow.SetActive(false); // ★ NEW
     }
 
     void Update()
@@ -91,6 +101,10 @@ public class BattleManager : MonoBehaviour
     public void StartBattle()
     {
         enemy.ResetForBattle();
+        miloInBattle = GameState.miloHelped && milo != null && milo.gameObject.activeInHierarchy; // ★ NEW
+        maxCourage = baseMaxCourage + (miloInBattle ? miloCourageBonus : 0f);                     // ★ NEW
+        if (miloMoveRow != null) miloMoveRow.SetActive(miloInBattle);                             // ★ NEW
+        if (miloInBattle) milo.JoinBattle(MiloSpot(), enemy.transform);                           // ★ NEW
         courage = maxCourage;
         energy = maxEnergy;
         moodKnown = false;
@@ -150,6 +164,21 @@ public class BattleManager : MonoBehaviour
         yield return StartCoroutine(Tutorial(0, movePanel, "Press 4 to Sniff first. It's free and shows " + enemy.displayName + "'s mood."));
         yield return StartCoroutine(Tutorial(1, energyBar.gameObject, "Moves cost Energy. +2 every turn, +1 for a parry."));
     }
+
+    // ★ NEW: where Milo stands. Uses miloSpot; if it's empty, beside and behind Shebu's spot.
+    Vector3 MiloSpot()                                                         // ★ NEW
+    {                                                                          // ★ NEW
+        if (miloSpot != null) return miloSpot.position;                        // ★ NEW
+        Vector3 fromEnemy = dog.transform.position - enemy.transform.position; // ★ NEW
+        fromEnemy.y = 0f;                                                      // ★ NEW
+        Vector3 spot = enemy.transform.position + fromEnemy.normalized * standoffDistance; // ★ NEW
+        if (standoffPoint != null) spot = standoffPoint.position;              // ★ NEW
+        Vector3 back = spot - enemy.transform.position;                        // ★ NEW
+        back.y = 0f;                                                           // ★ NEW
+        back.Normalize();                                                      // ★ NEW
+        Vector3 side = Vector3.Cross(Vector3.up, back);                        // ★ NEW
+        return spot + side * 1.3f + back * 0.8f;                               // ★ NEW
+    }                                                                          // ★ NEW
 
     string MoveAnim(MoveKind kind)
     {
