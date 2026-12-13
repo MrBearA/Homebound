@@ -13,10 +13,16 @@ public class DogMovement : MonoBehaviour
     public float speedMultiplier = 1f;
     public float wobbleAmount = 0f;
 
+    [Header("FootSteps")]
+    public AudioClip[] footsteps;
+    public float stepDistance = 0.6f;
+    public float stepVolume = 0.35f;
+
     private float verticalVelocity = 0f;
     private CharacterController controller;
     private InputAction moveAction;
-    private InputAction sprintAction;
+    private InputAction sprintAction; 
+    private float stepTimer = 0f;
 
 
     // Start is called once before the first execution of Update after the MonoBehaviour is created
@@ -57,6 +63,17 @@ public class DogMovement : MonoBehaviour
         Vector3 move = direction * speed * speedMultiplier;
         move.y = verticalVelocity;
         controller.Move(move * Time.deltaTime);
+
+        if(controller.isGrounded && direction != Vector3.zero && footsteps.Length > 0)
+        {
+            stepTimer += speed * speedMultiplier * Time.deltaTime;
+            if(stepTimer >= stepDistance)
+            {
+                stepTimer = 0f;
+                float vol = wobbleAmount > 0f ? stepVolume * 0.5f : stepVolume;   // ★ NEW: sick Shebu steps quieter
+                SoundManager.PlaySfx(footsteps[Random.Range(0, footsteps.Length)], vol);
+            }
+        }
 
         if (direction != Vector3.zero)
         {

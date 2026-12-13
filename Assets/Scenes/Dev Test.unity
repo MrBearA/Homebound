@@ -3801,6 +3801,30 @@ PrefabInstance:
       propertyPath: cameraTransform
       value: 
       objectReference: {fileID: 330585546}
+    - target: {fileID: 2134683292896118168, guid: 97f0374528b73d44a8345e7b4fbb7186, type: 3}
+      propertyPath: footsteps.Array.size
+      value: 5
+      objectReference: {fileID: 0}
+    - target: {fileID: 2134683292896118168, guid: 97f0374528b73d44a8345e7b4fbb7186, type: 3}
+      propertyPath: 'footsteps.Array.data[0]'
+      value: 
+      objectReference: {fileID: 8300000, guid: 1d2a8ff6f0c6f694da97dd65a185e93b, type: 3}
+    - target: {fileID: 2134683292896118168, guid: 97f0374528b73d44a8345e7b4fbb7186, type: 3}
+      propertyPath: 'footsteps.Array.data[1]'
+      value: 
+      objectReference: {fileID: 8300000, guid: 9d526d93654bfcd4b9a6050169631322, type: 3}
+    - target: {fileID: 2134683292896118168, guid: 97f0374528b73d44a8345e7b4fbb7186, type: 3}
+      propertyPath: 'footsteps.Array.data[2]'
+      value: 
+      objectReference: {fileID: 8300000, guid: 78c1dad26d4d55b4db019f8a41bbb8e2, type: 3}
+    - target: {fileID: 2134683292896118168, guid: 97f0374528b73d44a8345e7b4fbb7186, type: 3}
+      propertyPath: 'footsteps.Array.data[3]'
+      value: 
+      objectReference: {fileID: 8300000, guid: bdf84e5b80bebe8419883b55eb92d7cf, type: 3}
+    - target: {fileID: 2134683292896118168, guid: 97f0374528b73d44a8345e7b4fbb7186, type: 3}
+      propertyPath: 'footsteps.Array.data[4]'
+      value: 
+      objectReference: {fileID: 8300000, guid: 2a8525b619d24404c89b9fa936b7dd91, type: 3}
     - target: {fileID: 2774973825571778811, guid: 97f0374528b73d44a8345e7b4fbb7186, type: 3}
       propertyPath: 'trailPoints.Array.data[0]'
       value: 
@@ -4185,6 +4209,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 1719556049}
     - target: {fileID: 2170024685297525406, guid: 033fab1f27d08084baf7c9a1b97dd512, type: 3}
+      propertyPath: hitSound
+      value: 
+      objectReference: {fileID: 8300000, guid: fe98c550ad9355145ad7b97bf4e518a1, type: 3}
+    - target: {fileID: 2170024685297525406, guid: 033fab1f27d08084baf7c9a1b97dd512, type: 3}
       propertyPath: moveText
       value: 
       objectReference: {fileID: 61288068}
@@ -4192,6 +4220,14 @@ PrefabInstance:
       propertyPath: tutorial
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 2170024685297525406, guid: 033fab1f27d08084baf7c9a1b97dd512, type: 3}
+      propertyPath: winSound
+      value: 
+      objectReference: {fileID: 8300000, guid: eef312d5b16de9b4587aa752abb287ae, type: 3}
+    - target: {fileID: 2170024685297525406, guid: 033fab1f27d08084baf7c9a1b97dd512, type: 3}
+      propertyPath: barkSound
+      value: 
+      objectReference: {fileID: 8300000, guid: d04f11c94d370c448a91002ee5b4560d, type: 3}
     - target: {fileID: 2170024685297525406, guid: 033fab1f27d08084baf7c9a1b97dd512, type: 3}
       propertyPath: enemyText
       value: 
@@ -4213,9 +4249,21 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 859872913}
     - target: {fileID: 2170024685297525406, guid: 033fab1f27d08084baf7c9a1b97dd512, type: 3}
+      propertyPath: dodgeSound
+      value: 
+      objectReference: {fileID: 8300000, guid: d649fc6dbdb380549a2c7be4eccb672f, type: 3}
+    - target: {fileID: 2170024685297525406, guid: 033fab1f27d08084baf7c9a1b97dd512, type: 3}
       propertyPath: energyText
       value: 
       objectReference: {fileID: 628645415}
+    - target: {fileID: 2170024685297525406, guid: 033fab1f27d08084baf7c9a1b97dd512, type: 3}
+      propertyPath: growlSound
+      value: 
+      objectReference: {fileID: 8300000, guid: 5e0c9183686887e40af97aced7882bc7, type: 3}
+    - target: {fileID: 2170024685297525406, guid: 033fab1f27d08084baf7c9a1b97dd512, type: 3}
+      propertyPath: parrySound
+      value: 
+      objectReference: {fileID: 8300000, guid: 1d0bdcaebdeb1e249afd78e88f045b58, type: 3}
     - target: {fileID: 2170024685297525406, guid: 033fab1f27d08084baf7c9a1b97dd512, type: 3}
       propertyPath: staggerBar
       value: 

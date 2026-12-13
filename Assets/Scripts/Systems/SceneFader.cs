@@ -10,6 +10,7 @@ public class SceneFader : MonoBehaviour
 {
     public float fadeTime = 0.8f;
     public float titleTime = 1.5f;
+    public float irisTime = 0.7f;          // ★ NEW: how long the circle takes to close or open
 
     static SceneFader instance;
 
@@ -17,6 +18,8 @@ public class SceneFader : MonoBehaviour
     Image background;
     TMPro.TextMeshProUGUI titleText;
     TMPro.TextMeshProUGUI bodyText;
+    RectTransform iris;                    // ★ NEW: the round hole (a Mask with the circle sprite)
+    RectTransform irisBlack;               // ★ NEW: the black around the hole
     bool busy = false;
 
     // Finds the fader, or creates one the first time it is needed.
@@ -24,6 +27,7 @@ public class SceneFader : MonoBehaviour
     {
         if (instance == null)
         {
+
             GameObject go = new GameObject("SceneFader");
             instance = go.AddComponent<SceneFader>();
             DontDestroyOnLoad(go);
@@ -58,9 +62,14 @@ public class SceneFader : MonoBehaviour
         busy = true;
         titleText.text = "";
         bodyText.text = "";
-        background.color = Color.black;
+        background.color = Color.clear;            // ★ CHANGED: the iris does the black now, not the background
+        group.alpha = 1f;                          // ★ NEW: show the fader screen at once
+        iris.gameObject.SetActive(true);           // ★ NEW
 
-        yield return Fade(0f, 1f);                 // fade to black
+        yield return Iris(true);                   // ★ CHANGED: circle closes to the centre
+
+        background.color = Color.black;            // ★ NEW: fully black while the scene loads
+        iris.gameObject.SetActive(false);          // ★ NEW
 
         AsyncOperation load = SceneManager.LoadSceneAsync(sceneName);
         while (!load.isDone)
@@ -71,10 +80,37 @@ public class SceneFader : MonoBehaviour
         titleText.text = title;                    // show the title card on the black screen
         yield return new WaitForSecondsRealtime(titleTime);
 
-        yield return Fade(1f, 0f);                 // fade back in
-        titleText.text = "";
+        titleText.text = "";                       // ★ NEW: hide the title before the circle opens
+        background.color = Color.clear;            // ★ NEW
+        iris.gameObject.SetActive(true);           // ★ NEW
+        yield return Iris(false);                  // ★ CHANGED: circle opens from the centre
+
+        iris.gameObject.SetActive(false);          // ★ NEW: hide the iris again
+        group.alpha = 0f;                          // ★ NEW
+        background.color = Color.black;            // ★ NEW: put the normal fade back the way it was
         busy = false;
     }
+
+    // ★ NEW: Shrinks (closing = true) or grows the round hole. Uses real time, so it works while paused.
+    IEnumerator Iris(bool closing)                                       // ★ NEW
+    {                                                                    // ★ NEW
+        // The circle must be as wide as the screen's diagonal to cover the corners.
+        Vector2 screen = ((RectTransform)transform).rect.size;           // ★ NEW
+        float full = screen.magnitude + 20f;                             // ★ NEW: a little extra so no edge shows
+        irisBlack.sizeDelta = screen;                                    // ★ NEW: black covers the whole screen
+
+        float t = 0f;                                                    // ★ NEW
+        while (t < irisTime)                                             // ★ NEW
+        {                                                                // ★ NEW
+            t += Time.unscaledDeltaTime;                                 // ★ NEW
+            float p = Mathf.Clamp01(t / irisTime);                       // ★ NEW: 0 at the start, 1 at the end
+            float size;                                                  // ★ NEW
+            if (closing) size = full * (1f - p * p);                     // ★ NEW: ease-in (slow, then fast)
+            else size = full * (1f - (1f - p) * (1f - p));               // ★ NEW: ease-out (fast, then slow)
+            iris.sizeDelta = new Vector2(size, size);                    // ★ NEW
+            yield return null;                                           // ★ NEW
+        }                                                                // ★ NEW
+    }                                                                    // ★ NEW
 
     IEnumerator Fade(float from, float to)
     {
@@ -144,6 +180,20 @@ public class SceneFader : MonoBehaviour
         background = new GameObject("Black").AddComponent<Image>();
         background.transform.SetParent(transform, false);
         Stretch(background.rectTransform, 0f, 1f);
+
+        // ★ NEW: The iris. A Mask shaped like the circle sprite, with black drawn everywhere outside it.
+        Image circle = new GameObject("Iris").AddComponent<Image>();     // ★ NEW
+        circle.transform.SetParent(transform, false);                    // ★ NEW: added after Black, before the texts
+        circle.sprite = Resources.Load<Sprite>("button_round_flat");     // ★ NEW: Kenney circle in Assets/Resources
+        Mask mask = circle.gameObject.AddComponent<Mask>();              // ★ NEW
+        mask.showMaskGraphic = false;                                    // ★ NEW: the circle itself is never drawn
+        iris = circle.rectTransform;                                     // ★ NEW: anchored at the screen centre
+
+        CutoutMaskImage black = new GameObject("IrisBlack").AddComponent<CutoutMaskImage>();  // ★ NEW
+        black.transform.SetParent(circle.transform, false);              // ★ NEW
+        black.color = Color.black;                                       // ★ NEW
+        irisBlack = black.rectTransform;                                 // ★ NEW
+        circle.gameObject.SetActive(false);                              // ★ NEW: hidden until a scene change
 
         titleText = MakeText("Title", 72, 0.5f, 0.75f);
         bodyText = MakeText("Body", 48, 0.35f, 0.6f);

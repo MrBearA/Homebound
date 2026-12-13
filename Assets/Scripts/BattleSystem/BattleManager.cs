@@ -88,6 +88,14 @@ public class BattleManager : MonoBehaviour
     public TMP_Text moveText;               // ★ NEW: the move list in MovePanel; shows the acting member's name and moves
     public TurnOrderBar turnBar;            // ★ NEW: diamond portraits at the top centre
 
+    [Header("Sounds")]              // ★ NEW
+    public AudioClip barkSound;     // ★ NEW
+    public AudioClip growlSound;    // ★ NEW
+    public AudioClip hitSound;      // ★ NEW
+    public AudioClip dodgeSound;    // ★ NEW
+    public AudioClip parrySound;    // ★ NEW
+    public AudioClip winSound;      // ★ NEW
+
     bool moodKnown; 
     bool usedOneMore;
     int tutorialStep;
@@ -283,11 +291,13 @@ public class BattleManager : MonoBehaviour
         yield return StartCoroutine(TimedPress());
 
         PlayActorAnim(MoveAnim(kind));                            // ★ CHANGED: Milo plays the same Bark / PlayBow clips
+        if (kind == MoveKind.Loud) SoundManager.PlaySfx(barkSound);   // ★ NEW: only Bark barks
         yield return new WaitForSeconds(0.3f);            
 
         float multiplier = BattleRules.Multiplier(kind, enemy.mood);
         float before = enemy.hostility;
         enemy.TakeHit(kind, power * timingBonus);
+        SoundManager.PlaySfx(hitSound, 0.6f);   // ★ NEW: softer thud when our move lands
         enemy.PlayAnim("Hurt");
         battleCamera.FocusEnemy();
         float dealt = before - enemy.hostility;
@@ -426,6 +436,7 @@ public class BattleManager : MonoBehaviour
         enemy.PlayAnim("Hurt");
         battleCamera.FocusEnemy(); 
         battleCamera.Shake(1f);                           
+        SoundManager.PlaySfx(barkSound);   // ★ NEW: stand-in until we get a howl
         PopAt("-" + (before - enemy.hostility), Color.white, enemy.transform, 1.4f);
         RefreshUI();
         Say("PACK HOWL! " + enemy.displayName + " is shaken!");
@@ -495,6 +506,7 @@ public class BattleManager : MonoBehaviour
     {
         yield return new WaitForSeconds(popups.lifetime);
         popups.Banner("RESPECT!", Color.yellow);
+        SoundManager.PlaySfx(winSound);   // ★ NEW
     }
 
     void StartEnemyTurn()
@@ -541,6 +553,7 @@ public class BattleManager : MonoBehaviour
             if (!lunged && t >= windup - 0.55f)
             {
                 enemy.PlayAnim("Lunge");
+                SoundManager.PlaySfx(growlSound);   // ★ NEW: Brutus snarls as he lunges
                 lunged = true;
             }
             if (Keyboard.current[dodgeKey].wasPressedThisFrame || Keyboard.current[parryKey].wasPressedThisFrame) flinched = true;
@@ -576,6 +589,7 @@ public class BattleManager : MonoBehaviour
                         result = "PARRY! " + enemy.displayName + " stumbles back!";
                         battleCamera.FocusDefend(target, OtherBody());              // ★ CHANGED
                         battleCamera.Shake(1f);
+                        SoundManager.PlaySfx(parrySound);                           // ★ NEW
                         StartCoroutine(battleCamera.SlowMo(0.3f, 0.4f)); 
                     }
                     else
@@ -589,6 +603,7 @@ public class BattleManager : MonoBehaviour
                 {
                     damage = 0f;
                     PlayTargetAnim("Dodge");                                        // ★ CHANGED
+                    SoundManager.PlaySfx(dodgeSound);                               // ★ NEW
                     PopAt("DODGE", Color.white, target, 1.2f);                      // ★ CHANGED
                     result = TargetName() + " dodged!";                             // ★ CHANGED
                     break;
@@ -612,6 +627,7 @@ public class BattleManager : MonoBehaviour
         {
             PlayTargetAnim("Hurt");                       // ★ CHANGED: the target takes it
             battleCamera.Shake(0.5f);                                                
+            SoundManager.PlaySfx(hitSound);               // ★ NEW
             PopAt("-" + damage, Color.red, target, 1.3f); // ★ CHANGED
         }
         Say(result);
