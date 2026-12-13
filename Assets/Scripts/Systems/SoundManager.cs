@@ -35,6 +35,8 @@ public class SoundManager : MonoBehaviour
         return Get().sfx.volume;
     }
 
+    public static AudioClip CurrentMusic() { return Get().music.clip; }   // ★ NEW
+
     public static void SetMusicVolume(float v)
     {
         SoundManager sm = Get();

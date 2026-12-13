@@ -87,6 +87,7 @@ public class BattleManager : MonoBehaviour
     public TMP_Text tutorialText;
     public TMP_Text moveText;               // ★ NEW: the move list in MovePanel; shows the acting member's name and moves
     public TurnOrderBar turnBar;            // ★ NEW: diamond portraits at the top centre
+    public GameObject menuSpot;             // ★ NEW: the battle menu's command list; when set, the tutorial points here instead of movePanel
 
     [Header("Sounds")]              // ★ NEW
     public AudioClip barkSound;     // ★ NEW
@@ -95,6 +96,8 @@ public class BattleManager : MonoBehaviour
     public AudioClip dodgeSound;    // ★ NEW
     public AudioClip parrySound;    // ★ NEW
     public AudioClip winSound;      // ★ NEW
+    public AudioClip battleMusic;   // ★ NEW
+    AudioClip sceneSong;            // ★ NEW: the song to go back to after the fight
 
     bool moodKnown; 
     bool usedOneMore;
@@ -107,6 +110,35 @@ public class BattleManager : MonoBehaviour
     bool miloTutorialDone;                  // ★ NEW: the "Milo's turn!" tutorial step shows once
     bool targetIsMilo;                      // ★ NEW: who Brutus attacks this turn
     LineRenderer targetRing;                // ★ NEW: red ring on the floor under the target
+
+    // ★ NEW: Shebu's move costs (same numbers as before, now in one place)
+    public const float BarkCost = 2f;        // ★ NEW
+    public const float HoldGroundCost = 1f;  // ★ NEW
+    public const float PlayBowCost = 3f;     // ★ NEW
+
+    // ★ NEW: read-only info for the battle menu
+    public bool IsPlayerTurn => state == BattleState.PlayerTurn;          // ★ NEW: the menu only shows now
+    public Actor CurrentActor => current;                                 // ★ NEW: Shebu or Milo
+    public bool OffBalance => enemy != null && enemy.offBalance;          // ★ NEW: Pack Howl is open
+    public bool MiloInBattle => miloInBattle;                             // ★ NEW
+    public bool MoodKnown => moodKnown;                                   // ★ NEW: Sniff already used this turn
+    public GameObject TutorialTarget { get; private set; }                // ★ NEW: what the tutorial spotlight is on (null = no tutorial)
+
+    // ★ NEW: one method per move, for the battle menu. Each does exactly what its number key does.
+    public void UseBark()         { if (CanAct(Actor.Shebu)) PlayerMove(MoveKind.Loud, 2f, BarkCost); }             // ★ NEW: key 1
+    public void UseHoldGround()   { if (CanAct(Actor.Shebu)) PlayerMove(MoveKind.Firm, 2f, HoldGroundCost); }       // ★ NEW: key 2
+    public void UsePlayBow()      { if (CanAct(Actor.Shebu)) PlayerMove(MoveKind.Gentle, 3f, PlayBowCost); }        // ★ NEW: key 3
+    public void UseSniff()        { if (CanAct(Actor.Shebu)) Sniff(); }                                             // ★ NEW: key 4
+    public void UseSnarl()        { if (CanAct(Actor.Milo)) PlayerMove(MoveKind.Loud, snarlPower, snarlCost); }     // ★ NEW: Milo key 1
+    public void UseStreetSmarts() { if (CanAct(Actor.Milo)) StreetSmarts(); }                                       // ★ NEW: Milo key 2
+    public void UseTailWag()      { if (CanAct(Actor.Milo)) PlayerMove(MoveKind.Gentle, tailWagPower, tailWagCost); } // ★ NEW: Milo key 3
+    public void UsePass()         { if (CanAct(Actor.Milo)) StartCoroutine(Pass()); }                               // ★ NEW: Milo key 4
+    public void UsePackHowl()     { if (state == BattleState.PlayerTurn && enemy.offBalance) PackHowl(); }          // ★ NEW: key 5
+
+    bool CanAct(Actor who)                                                // ★ NEW: only on the player's turn, only for the dog whose turn it is
+    {                                                                     // ★ NEW
+        return state == BattleState.PlayerTurn && current == who;         // ★ NEW
+    }                                                                     // ★ NEW
 
     void Start()
     {
@@ -127,9 +159,9 @@ public class BattleManager : MonoBehaviour
             else if (Keyboard.current.digit3Key.wasPressedThisFrame) PlayerMove(MoveKind.Gentle, tailWagPower, tailWagCost); // ★ NEW: Tail Wag
             else if (Keyboard.current.digit4Key.wasPressedThisFrame) StartCoroutine(Pass());                              // ★ NEW
         }                                                                                   // ★ NEW
-        else if (Keyboard.current.digit1Key.wasPressedThisFrame) PlayerMove(MoveKind.Loud, 2f,2f);
-        else if (Keyboard.current.digit2Key.wasPressedThisFrame) PlayerMove(MoveKind.Firm, 2f,1f);
-        else if (Keyboard.current.digit3Key.wasPressedThisFrame) PlayerMove(MoveKind.Gentle, 3f,3f);
+        else if (Keyboard.current.digit1Key.wasPressedThisFrame) PlayerMove(MoveKind.Loud, 2f, BarkCost);         // ★ CHANGED: cost from the constant (same value)
+        else if (Keyboard.current.digit2Key.wasPressedThisFrame) PlayerMove(MoveKind.Firm, 2f, HoldGroundCost);   // ★ CHANGED
+        else if (Keyboard.current.digit3Key.wasPressedThisFrame) PlayerMove(MoveKind.Gentle, 3f, PlayBowCost);    // ★ CHANGED
         else if (Keyboard.current.digit4Key.wasPressedThisFrame) Sniff();
     }
 
@@ -144,6 +176,8 @@ public class BattleManager : MonoBehaviour
         moodKnown = false;
         usedOneMore = false;
         miloGuarding = false;               // ★ NEW
+        sceneSong = SoundManager.CurrentMusic();   // ★ NEW
+        SoundManager.PlayMusic(battleMusic);       // ★ NEW
         current = Actor.Shebu;              // ★ NEW: Shebu always opens the round
         state = BattleState.Acting;
         dog.enabled = false;
@@ -200,7 +234,10 @@ public class BattleManager : MonoBehaviour
         RefreshTurnBar(false);                             // ★ NEW
         Say("A standoff begins! Your turn.");
         state = BattleState.PlayerTurn;
-        yield return StartCoroutine(Tutorial(0, movePanel, "Press 4 to Sniff first. It's free and shows " + enemy.displayName + "'s mood."));
+        string sniffTip = menuSpot != null                                                                     // ★ NEW
+            ? "Use SNIFF first: press R (or W/S + Enter). It's free and shows " + enemy.displayName + "'s mood." // ★ NEW: the battle menu
+            : "Press 4 to Sniff first. It's free and shows " + enemy.displayName + "'s mood.";                  // ★ NEW: scenes without the menu
+        yield return StartCoroutine(Tutorial(0, MovesTarget(), sniffTip));                                     // ★ CHANGED: points at the menu when there is one
         yield return StartCoroutine(Tutorial(1, energyBar.gameObject, "Moves cost Energy. +2 every turn, +1 for a parry."));
     }
 
@@ -369,7 +406,10 @@ public class BattleManager : MonoBehaviour
         if (tutorial && !miloTutorialDone)                                     // ★ NEW: tutorial step, the first time only
         {                                                                      // ★ NEW
             miloTutorialDone = true;                                           // ★ NEW
-            yield return StartCoroutine(ShowTutorial(movePanel, "Milo's turn! He has his own moves.")); // ★ NEW
+            string miloTip = menuSpot != null                                                  // ★ NEW
+                ? "Milo's turn! He has his own moves. E = Snarl, Q = Skills, R = Street Smarts." // ★ NEW
+                : "Milo's turn! He has his own moves.";                                         // ★ NEW
+            yield return StartCoroutine(ShowTutorial(MovesTarget(), miloTip));                  // ★ CHANGED: points at the menu when there is one
         }                                                                      // ★ NEW
     }                                                                          // ★ NEW
 
@@ -734,7 +774,8 @@ public class BattleManager : MonoBehaviour
         battleUI.SetActive(false);
         battleCamera.End();
         if (state != BattleState.Won) dog.enabled = true;
-        dogAnim.inBattle = false;                         
+        dogAnim.inBattle = false;
+        SoundManager.PlayMusic(sceneSong);                // ★ NEW
         state = BattleState.Idle;
     }
 
@@ -773,9 +814,9 @@ public class BattleManager : MonoBehaviour
         else                                                                   // ★ NEW
         {                                                                      // ★ NEW
             text = "<color=#FFD54F><b>" + GameState.dogName.ToUpper() + "</b></color>" // ★ NEW
-                + MoveLine("1", "Bark", "Loud", 2f)                            // ★ NEW
-                + MoveLine("2", "Hold Ground", "Firm", 1f)                     // ★ NEW
-                + MoveLine("3", "Play Bow", "Gentle", 3f)                      // ★ NEW
+                + MoveLine("1", "Bark", "Loud", BarkCost)                      // ★ CHANGED: cost from the constant
+                + MoveLine("2", "Hold Ground", "Firm", HoldGroundCost)         // ★ CHANGED
+                + MoveLine("3", "Play Bow", "Gentle", PlayBowCost)             // ★ CHANGED
                 + MoveLine("4", "Sniff", "—", 0f);                             // ★ NEW
         }                                                                      // ★ NEW
         if (enemy.offBalance) text += "\n<color=#FF8C1A>5<pos=34>Pack Howl<pos=210>—<pos=330>free</color>"; // ★ NEW
@@ -820,7 +861,9 @@ public class BattleManager : MonoBehaviour
     {
         BattleState before = state;
         state = BattleState.Acting;
+        TutorialTarget = target;                                  // ★ NEW: lets the battle menu stay up while it is spotlit
         Time.timeScale = 0f;
+        target.SetActive(true);                                   // ★ NEW: the spotlight only sorts on top if its object is on when it's added
         Canvas spot = target.AddComponent<Canvas>();
         spot.overrideSorting = true;
         spot.sortingOrder = 20;
@@ -830,9 +873,16 @@ public class BattleManager : MonoBehaviour
         while (!Keyboard.current.enterKey.wasPressedThisFrame) yield return null;
         tutorialOverlay.SetActive(false);
         Destroy(spot);
+        TutorialTarget = null;                                    // ★ NEW
         Time.timeScale = 1f;
         state = before;
     }
+
+    // ★ NEW: where the move tutorials point: the battle menu if the scene has one, else the old move panel
+    GameObject MovesTarget()                                      // ★ NEW
+    {                                                             // ★ NEW
+        return menuSpot != null ? menuSpot : movePanel;           // ★ NEW
+    }                                                             // ★ NEW
 
     void Sniff()
     {

@@ -4269,6 +4269,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 2070518425}
     - target: {fileID: 2170024685297525406, guid: 033fab1f27d08084baf7c9a1b97dd512, type: 3}
+      propertyPath: battleMusic
+      value: 
+      objectReference: {fileID: 8300000, guid: 374fa459ea0d40c42a362ea66bf2d9de, type: 3}
+    - target: {fileID: 2170024685297525406, guid: 033fab1f27d08084baf7c9a1b97dd512, type: 3}
       propertyPath: courageText
       value: 
       objectReference: {fileID: 1079491130}
