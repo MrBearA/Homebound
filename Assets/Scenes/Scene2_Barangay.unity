@@ -22756,7 +22756,7 @@ PrefabInstance:
     - target: {fileID: 2170024685297525406, guid: 033fab1f27d08084baf7c9a1b97dd512, type: 3}
       propertyPath: hitSound
       value: 
-      objectReference: {fileID: 8300000, guid: fe98c550ad9355145ad7b97bf4e518a1, type: 3}
+      objectReference: {fileID: 0}
     - target: {fileID: 2170024685297525406, guid: 033fab1f27d08084baf7c9a1b97dd512, type: 3}
       propertyPath: menuSpot
       value: 
@@ -22772,11 +22772,11 @@ PrefabInstance:
     - target: {fileID: 2170024685297525406, guid: 033fab1f27d08084baf7c9a1b97dd512, type: 3}
       propertyPath: winSound
       value: 
-      objectReference: {fileID: 8300000, guid: eef312d5b16de9b4587aa752abb287ae, type: 3}
+      objectReference: {fileID: 0}
     - target: {fileID: 2170024685297525406, guid: 033fab1f27d08084baf7c9a1b97dd512, type: 3}
       propertyPath: barkSound
       value: 
-      objectReference: {fileID: 8300000, guid: d04f11c94d370c448a91002ee5b4560d, type: 3}
+      objectReference: {fileID: 0}
     - target: {fileID: 2170024685297525406, guid: 033fab1f27d08084baf7c9a1b97dd512, type: 3}
       propertyPath: enemyText
       value: 
@@ -22800,7 +22800,7 @@ PrefabInstance:
     - target: {fileID: 2170024685297525406, guid: 033fab1f27d08084baf7c9a1b97dd512, type: 3}
       propertyPath: dodgeSound
       value: 
-      objectReference: {fileID: 8300000, guid: d649fc6dbdb380549a2c7be4eccb672f, type: 3}
+      objectReference: {fileID: 0}
     - target: {fileID: 2170024685297525406, guid: 033fab1f27d08084baf7c9a1b97dd512, type: 3}
       propertyPath: energyText
       value: 
@@ -22808,11 +22808,11 @@ PrefabInstance:
     - target: {fileID: 2170024685297525406, guid: 033fab1f27d08084baf7c9a1b97dd512, type: 3}
       propertyPath: growlSound
       value: 
-      objectReference: {fileID: 8300000, guid: 5e0c9183686887e40af97aced7882bc7, type: 3}
+      objectReference: {fileID: 0}
     - target: {fileID: 2170024685297525406, guid: 033fab1f27d08084baf7c9a1b97dd512, type: 3}
       propertyPath: parrySound
       value: 
-      objectReference: {fileID: 8300000, guid: 1d0bdcaebdeb1e249afd78e88f045b58, type: 3}
+      objectReference: {fileID: 0}
     - target: {fileID: 2170024685297525406, guid: 033fab1f27d08084baf7c9a1b97dd512, type: 3}
       propertyPath: staggerBar
       value: 
@@ -22820,7 +22820,7 @@ PrefabInstance:
     - target: {fileID: 2170024685297525406, guid: 033fab1f27d08084baf7c9a1b97dd512, type: 3}
       propertyPath: battleMusic
       value: 
-      objectReference: {fileID: 8300000, guid: 374fa459ea0d40c42a362ea66bf2d9de, type: 3}
+      objectReference: {fileID: 0}
     - target: {fileID: 2170024685297525406, guid: 033fab1f27d08084baf7c9a1b97dd512, type: 3}
       propertyPath: courageText
       value: 

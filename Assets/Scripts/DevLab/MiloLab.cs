@@ -5,11 +5,12 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 // Dev-only: Milo's moves for the ability lab. LabMenu drives it on Milo's turn.
-// Shares Brutus, the prompt / result text, the meter and the VFX with AbilityLab.
-// Milo is the Shebu rig, so he plays the same clips. F5 resets him too.
+// Shares Brutus, the prompt / result text, the gauges, the battle numbers and the VFX with AbilityLab.
+// Milo is the Shebu rig, so he plays the same clips.
+// Hidden dev keys: Shift+F1 Snarl, Shift+F2 Body Block, Shift+F3 Tail Wag. F5 resets him too.
 public class MiloLab : MonoBehaviour
 {
-    public AbilityLab lab;             // Brutus, UI and shared VFX come from here
+    public AbilityLab lab;             // Brutus, UI, battle numbers and shared VFX come from here
 
     [Header("Milo")]
     public Transform milo;
@@ -17,12 +18,10 @@ public class MiloLab : MonoBehaviour
 
     [Header("VFX prefabs (Assets/Prefabs/DevLab)")]
     public GameObject shieldRingPrefab;
-    public GameObject[] itemPrefabs;   // scavenge finds: pandesal, bone, bottle cap
-    public string[] itemNames = { "PANDESAL", "BONE", "BOTTLE CAP" };
 
     [Header("Status tags")]
-    public RectTransform defendTag;    // next to Milo's party tag while he defends
-    public RectTransform targetTag;    // follows Brutus on screen after a heckle
+    public RectTransform defendTag;    // next to Milo's party tag while he defends or blocks
+    public RectTransform targetTag;    // "TARGET: MILO" over Brutus while Milo body-blocks
     public float brutusTagHeight = 2.1f;
 
     [Header("Look")]
@@ -33,42 +32,30 @@ public class MiloLab : MonoBehaviour
     public float attackGap = 1.2f;     // stops this far in front of Brutus
     public float attackRunTime = 0.35f;
 
-    [Header("Tug-o-war")]
-    public float tugGap = 1f;
-    public float tugTime = 2.2f;       // mash window
-    public int tugMashes = 10;         // presses to fill the meter with no drain
-    public float tugDrain = 0.35f;     // meter lost per second
-    public float tugBrutusPull = 0.7f; // Brutus drags toward Milo this far at a full meter
-    public float tugMiloLean = 0.9f;   // Milo backs off this far at a full meter
+    [Header("Snarl")]
+    public float snarlGap = 1.8f;      // stands a bit further off than a bite
+    public float snarlLeadIn = 0.6f;   // the ring closes this long after he squares up
 
-    [Header("Heckle")]
-    public float heckleDistance = 1.7f; // from Brutus, off to his side
-    public int heckleHops = 4;
-    public float hopTime = 0.3f;
-    public float hopHeight = 0.35f;
-    public float brutusTurnSpeed = 6f;  // how fast Brutus turns to face Milo
+    [Header("Body Block")]
+    public float blockGap = 1.3f;      // stands this far in front of Shebu, toward Brutus
 
-    [Header("Scavenge")]
-    public Vector3 digSpot = new Vector3(-0.9f, 0f, 1.3f); // from Milo's home
-    public float digTime = 1.1f;
-    public float clodEvery = 0.12f;
-    public float itemRise = 1.2f;
-    public float itemHold = 0.8f;
-
-    [Header("Defend")]
+    [Header("Defend / Body Block brace")]
     public float braceScaleY = 0.9f;
     public float braceTime = 0.2f;
     public float shieldSpin = 40f;     // degrees per second
 
     Vector3 miloHome, brutusHome;
-    Quaternion miloHomeRot, brutusHomeRot;
+    Quaternion miloHomeRot;
     Vector3 miloScale;
-    bool busy, defending, targeted, brutusTurningBack;
+    bool busy, defending, bodyBlocking;
     GameObject shield;
     readonly List<GameObject> spawned = new List<GameObject>();
 
     // True while one of Milo's moves is playing
     public bool Busy => busy;
+
+    // True while Milo stands in front of Shebu: Brutus has to attack Milo
+    public bool BodyBlocking => bodyBlocking;
 
     static bool PressedE => Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame;
 
@@ -88,7 +75,6 @@ public class MiloLab : MonoBehaviour
         miloHomeRot = milo.rotation;
         miloScale = milo.localScale;
         brutusHome = brutus.position;
-        brutusHomeRot = brutus.rotation;
         ResetMilo();
     }
 
@@ -97,30 +83,31 @@ public class MiloLab : MonoBehaviour
 
     void Update()
     {
-        if (Keyboard.current != null && Keyboard.current.f5Key.wasPressedThisFrame) ResetMilo();
-        if (shield != null) shield.transform.Rotate(0f, shieldSpin * Time.deltaTime, 0f);
-    }
+        Keyboard kb = Keyboard.current;
+        if (kb != null && kb.f5Key.wasPressedThisFrame) ResetMilo();
 
-    void LateUpdate()
-    {
-        // Brutus keeps his eyes on Milo while heckled, then turns back
-        if (targeted)
+        // The shield spins and stays with Milo
+        if (shield != null)
         {
-            Vector3 d = FlatTo(milo.position, brutus.position);
-            if (d.sqrMagnitude > 0.001f)
-                brutus.rotation = Quaternion.Slerp(brutus.rotation, Quaternion.LookRotation(d), 1f - Mathf.Exp(-brutusTurnSpeed * Time.deltaTime));
+            shield.transform.position = milo.position;
+            shield.transform.Rotate(0f, shieldSpin * Time.deltaTime, 0f);
         }
-        else if (brutusTurningBack)
-        {
-            brutus.rotation = Quaternion.Slerp(brutus.rotation, brutusHomeRot, 1f - Mathf.Exp(-brutusTurnSpeed * Time.deltaTime));
-            if (Quaternion.Angle(brutus.rotation, brutusHomeRot) < 0.5f) { brutus.rotation = brutusHomeRot; brutusTurningBack = false; }
-        }
+
+        // The brace ends when Brutus's turn has used it up
+        if (defending && !busy && !lab.miloStatus.Has(LabStatus.Braced)) EndGuard();
+
+        // Hidden dev keys: Shift+F1-F3 (not while anything else plays)
+        if (kb == null || !(kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed)) return;
+        if (lab.Busy || (lab.brutusLab != null && lab.brutusLab.Busy)) return;
+        if (kb.f1Key.wasPressedThisFrame) PlaySkill(0);
+        else if (kb.f2Key.wasPressedThisFrame) PlaySkill(1);
+        else if (kb.f3Key.wasPressedThisFrame) PlaySkill(2);
     }
 
     // Placed after the camera moves, so the tag doesn't lag a frame
     void OnCameraUpdated(CinemachineBrain brain)
     {
-        PlaceTag(targetTag, targeted, brain.OutputCamera, brutus.position + Vector3.up * brutusTagHeight);
+        PlaceTag(targetTag, bodyBlocking, brain.OutputCamera, brutus.position + Vector3.up * brutusTagHeight);
     }
 
     static void PlaceTag(RectTransform tag, bool show, Camera c, Vector3 world)
@@ -140,15 +127,15 @@ public class MiloLab : MonoBehaviour
         StartCoroutine(PlayMove(QuickBite()));
     }
 
-    // 0 Tug-o-war, 1 Heckle, 2 Scavenge
+    // 0 Snarl, 1 Body Block, 2 Tail Wag
     public void PlaySkill(int index)
     {
         if (busy) return;
         switch (index)
         {
-            case 0: StartCoroutine(PlayMove(TugOWar())); break;
-            case 1: StartCoroutine(PlayMove(Heckle())); break;
-            case 2: StartCoroutine(PlayMove(Scavenge())); break;
+            case 0: StartCoroutine(PlayMove(Snarl())); break;
+            case 1: StartCoroutine(BodyBlock()); break;   // stays in front of Shebu: no run home
+            case 2: StartCoroutine(PlayMove(TailWag())); break;
         }
     }
 
@@ -158,22 +145,24 @@ public class MiloLab : MonoBehaviour
         StartCoroutine(Defend());
     }
 
-    // Milo's turn starts: the brace and the heckle wear off
+    // Moon Howl: Milo howls along for a moment
+    public void HowlAlong()
+    {
+        if (busy) return;
+        StartCoroutine(HowlRoutine());
+    }
+
+    IEnumerator HowlRoutine()
+    {
+        Play(miloAnim, "Howl", 0.05f);
+        yield return new WaitForSeconds(2f);
+        Play(miloAnim, "Idle", 0.2f);
+    }
+
+    // Milo's turn starts: the brace (and the body block) wear off
     public void OnTurnStart()
     {
-        if (defending)
-        {
-            defending = false;
-            if (defendTag != null) defendTag.gameObject.SetActive(false);
-            milo.localScale = miloScale;
-            if (shield != null) Destroy(shield);
-            Play(miloAnim, "Idle", 0.2f);
-        }
-        if (targeted)
-        {
-            targeted = false;
-            brutusTurningBack = true;
-        }
+        if (defending) EndGuard();
     }
 
     public void ResetMilo()
@@ -187,7 +176,7 @@ public class MiloLab : MonoBehaviour
         milo.localScale = miloScale;
         miloAnim.speed = 1f;
         Play(miloAnim, "Idle", 0f);
-        defending = targeted = brutusTurningBack = false;
+        defending = bodyBlocking = false;
         if (defendTag != null) defendTag.gameObject.SetActive(false);
         if (targetTag != null) targetTag.gameObject.SetActive(false);
         busy = false;
@@ -233,108 +222,51 @@ public class MiloLab : MonoBehaviour
         Spawn(lab.hitSparkPrefab, BrutusCentre + ToMilo * 0.6f, Quaternion.identity);
         Play(brutusAnim, "Hurt", 0.05f);
         Shake(0.4f);
+        lab.resultText.text = "<color=#" + Hex + ">MILO BITES</color>" + lab.HitBrutus(null, 4f, 8f);
         yield return new WaitForSeconds(0.3f);
         Play(miloAnim, "Idle");
     }
 
-    // ---------------------------------------------------------------- TUG-O-WAR
-    // Bite on and pull. Mash E to fill the meter before time runs out: Brutus stumbles off balance.
-    IEnumerator TugOWar()
+    // ---------------------------------------------------------------- SNARL (Loud)
+    // Squares up to Brutus; a ring closes on him: press E as it closes for a volley of teal bark rings.
+    IEnumerator Snarl()
     {
         Play(miloAnim, "Run");
-        yield return MoveTo(milo, brutus.position + ToMilo * tugGap, attackRunTime);
-        Play(miloAnim, "Parry", 0.05f);
-        yield return new WaitForSeconds(0.15f);
-        Play(miloAnim, "HoldGround", 0.1f); // braced, pulling back
-        Play(brutusAnim, "Hurt", 0.05f);
+        yield return MoveTo(milo, brutus.position + ToMilo * snarlGap, attackRunTime);
+        Play(miloAnim, "HoldGround", 0.1f); // low and ready
 
-        lab.chargeMeter.SetActive(true);
-        lab.chargeFill.localScale = new Vector3(0f, 1f, 1f);
-        Vector3 miloGrip = milo.position, brutusGrip = brutus.position;
-        float pull = 0f;
-        int mashes = 0;
-        for (float t = 0f; t < tugTime && pull < 1f; t += Time.deltaTime)
+        // The timing ring sits on Brutus, pulled a little toward the camera so he doesn't hide it
+        lab.prompt.text = "E!\n<size=50%>as the ring closes</size>";
+        int grade = 0;
+        yield return lab.TimedRing(() => BrutusCentre + FlatTo(lab.view.position, BrutusCentre) * 0.5f, 1.5f, snarlLeadIn, g => grade = g);
+        lab.prompt.text = AbilityLab.GradeText(grade);
+
+        // The snarl: three rings on a hit, one weak one on a miss
+        Play(miloAnim, "Bark", 0.05f);
+        int rings = grade > 0 ? 3 : 1;
+        for (int i = 0; i < rings; i++)
         {
-            if (PressedE)
-            {
-                mashes++;
-                pull += 1f / tugMashes;
-                brutusAnim.Play("Hurt", 0, 0f); // a jerk on every tug
-            }
-            pull = Mathf.Clamp01(pull - tugDrain * Time.deltaTime);
-            lab.chargeFill.localScale = new Vector3(pull, 1f, 1f);
-            lab.prompt.text = "MASH E!  " + mashes;
-
-            // Both drag toward Milo's side as the meter fills, with a little strain wobble
-            float wobble = Mathf.Sin(t * 45f) * 0.03f * (0.3f + pull);
-            milo.position = miloGrip + ToMilo * (pull * tugMiloLean + wobble);
-            brutus.position = brutusGrip + ToMilo * (pull * tugBrutusPull);
-            yield return null;
-        }
-        lab.chargeMeter.SetActive(false);
-        lab.prompt.text = "";
-
-        bool good = pull >= 1f;
-        if (good)
-        {
-            // Yanked forward onto his chin
-            Play(brutusAnim, "Stagger", 0.05f);
-            yield return Slide(brutus, brutusGrip + ToMilo * (tugBrutusPull + 0.3f), 0.15f);
-            Spawn(lab.dustRingPrefab, brutus.position + Vector3.up * 0.05f, Quaternion.identity).transform.localScale = Vector3.one * 1.3f;
-            Shake(1.2f);
-            ShowResult(true, "  OFF BALANCE");
-        }
-        else
-        {
-            // Brutus yanks free and Milo tumbles back
-            Play(brutusAnim, "Idle", 0.1f);
-            Play(miloAnim, "Hurt", 0.05f);
-            StartCoroutine(Slide(brutus, brutusGrip, 0.2f));
-            yield return Slide(milo, milo.position + ToMilo * 0.4f, 0.2f);
-            ShowResult(false, "  " + mashes + " TUGS");
-        }
-
-        yield return new WaitForSeconds(0.6f);
-        Play(miloAnim, "Idle");
-        Play(brutusAnim, "Idle", 0.2f);
-        yield return Slide(brutus, brutusHome, 0.5f);
-    }
-
-    // ---------------------------------------------------------------- HECKLE
-    // Hop and yap at Brutus' side. Brutus turns on Milo until Milo's next turn.
-    IEnumerator Heckle()
-    {
-        // Off to Brutus' side, on Milo's half of the field
-        Vector3 side = Vector3.Cross(Vector3.up, ToMilo);
-        if (Vector3.Dot(side, miloHome - brutusHome) < 0f) side = -side;
-        Vector3 spot = brutus.position + (side + ToMilo * 0.6f).normalized * heckleDistance;
-
-        Play(miloAnim, "Run");
-        yield return MoveTo(milo, spot, Vector3.Distance(milo.position, spot) / runSpeed);
-        yield return TurnTo(milo, Quaternion.LookRotation(FlatTo(brutus.position, milo.position)), 0.12f);
-        targeted = true; // Brutus starts turning toward him
-        brutusTurningBack = false;
-
-        for (int i = 0; i < heckleHops; i++)
-        {
-            Play(miloAnim, "Bark", 0.05f);
             StartCoroutine(Yap());
-            for (float t = 0f; t < hopTime; t += Time.deltaTime)
-            {
-                float u = t / hopTime;
-                milo.position = spot + Vector3.up * (4f * hopHeight * u * (1f - u));
-                yield return null;
-            }
-            milo.position = spot;
-            Spawn(lab.dustRingPrefab, spot + Vector3.up * 0.05f, Quaternion.identity).transform.localScale = Vector3.one * 0.35f;
+            yield return new WaitForSeconds(0.08f);
         }
-        Play(miloAnim, "Idle", 0.1f);
-        Play(brutusAnim, "Idle_Scared", 0.2f); // riled up
-        lab.resultText.text = "<color=#" + ColorUtility.ToHtmlStringRGB(teal) + ">HECKLED!</color>  BRUTUS GOES FOR MILO";
-        yield return new WaitForSeconds(0.5f);
+        yield return new WaitForSeconds(0.25f);
+
+        string note;
+        if (grade > 0)
+        {
+            Spawn(lab.hitSparkPrefab, BrutusCentre + ToMilo * 0.5f, Quaternion.identity);
+            Play(brutusAnim, "Hurt", 0.05f);
+            Shake(grade == 2 ? 1f : 0.6f);
+            note = lab.HitBrutus(LabKind.Loud, grade == 2 ? 12f : 9f, grade == 2 ? 30f : 22f);
+        }
+        else note = lab.HitBrutus(LabKind.Loud, 3f, 6f);
+        ShowResult(grade > 0, note);
+
+        yield return new WaitForSeconds(0.4f);
+        Play(miloAnim, "Idle");
     }
 
-    // A small bark ring that flies at Brutus' head
+    // A small teal bark ring that flies at Brutus' head
     IEnumerator Yap()
     {
         Vector3 from = milo.position + milo.forward * 0.6f + Vector3.up * 0.8f;
@@ -349,105 +281,76 @@ public class MiloLab : MonoBehaviour
             ring.transform.position = Vector3.Lerp(from, to, u);
             ring.transform.localScale = Vector3.one * Mathf.Lerp(0.25f, 0.9f, u);
             colour.a = 1f - u * u;
-            SetLineColor(line, colour);
+            AbilityLab.SetLineColor(line, colour);
             yield return null;
         }
         Destroy(ring);
     }
 
-    // ---------------------------------------------------------------- SCAVENGE
-    // Dig in a spot nearby; a random item pops out.
-    IEnumerator Scavenge()
+    // ---------------------------------------------------------------- BODY BLOCK
+    // Milo plants himself between Shebu and Brutus with a shield. Automatic.
+    // Until Brutus's turn is over, Brutus must attack Milo, and the hit is halved.
+    IEnumerator BodyBlock()
     {
-        Vector3 spot = miloHome + digSpot;
+        busy = true;
+        lab.resultText.text = "";
+
+        // Run to the spot in front of Shebu and face Brutus
+        Vector3 spot = lab.shebu.position + FlatTo(brutus.position, lab.shebu.position) * blockGap;
         Play(miloAnim, "Run");
         yield return MoveTo(milo, spot, Vector3.Distance(milo.position, spot) / runSpeed);
-        Play(miloAnim, "HoldGround", 0.1f); // stand-in for digging
+        yield return TurnTo(milo, Quaternion.LookRotation(FlatTo(brutus.position, milo.position)), 0.12f);
 
-        float nextClod = 0f;
-        for (float t = 0f; t < digTime; t += Time.deltaTime)
-        {
-            if (t >= nextClod)
-            {
-                StartCoroutine(Clod(spot));
-                nextClod += clodEvery;
-            }
-            yield return null;
-        }
+        yield return Brace();
+        bodyBlocking = true;
+        lab.resultText.text = "<color=#" + Hex + ">BODY BLOCK</color>  Brutus has to go through Milo: his hit is halved";
+        yield return new WaitForSeconds(0.4f);
+        busy = false;
+    }
 
-        int pick = Random.Range(0, itemPrefabs.Length);
-        Vector3 hole = spot + milo.forward * 0.5f;
-        Spawn(lab.dustRingPrefab, hole + Vector3.up * 0.05f, Quaternion.identity).transform.localScale = Vector3.one * 0.6f;
-        StartCoroutine(PopItem(itemPrefabs[pick], hole));
-        Shake(0.3f);
+    // ---------------------------------------------------------------- TAIL WAG (Gentle)
+    // Play bow and a big wag: stop the needle in the gold. Hearts float over to Brutus.
+    IEnumerator TailWag()
+    {
         Play(miloAnim, "PlayBow", 0.1f);
-        lab.resultText.text = "<color=#" + ColorUtility.ToHtmlStringRGB(teal) + ">FOUND:</color> " + itemNames[pick] + "!";
-        yield return new WaitForSeconds(itemHold + 0.6f);
+        bool good = false;
+        yield return lab.NeedleGauge("E!\n<size=50%>wag in the gold</size>", g => good = g);
+
+        string note;
+        if (good)
+        {
+            // Three hearts rise between Milo and Brutus
+            for (int i = 0; i < 3; i++)
+            {
+                Vector3 pos = Vector3.Lerp(milo.position, brutus.position, 0.3f + i * 0.2f) + Vector3.up * 1.2f;
+                StartCoroutine(lab.FloatUp(lab.heartPrefab, pos, 0.8f, 0.9f));
+                yield return new WaitForSeconds(0.1f);
+            }
+            Play(brutusAnim, "Respect", 0.2f);
+            note = lab.HitBrutus(LabKind.Gentle, 10f, 18f);
+        }
+        else note = lab.HitBrutus(LabKind.Gentle, 3f, 4f);
+        ShowResult(good, note);
+
+        yield return new WaitForSeconds(0.8f);
         Play(miloAnim, "Idle", 0.2f);
     }
 
-    // Dirt flicked out behind Milo
-    IEnumerator Clod(Vector3 spot)
-    {
-        Vector3 from = spot + Vector3.up * 0.2f;
-        Vector3 back = -milo.forward + milo.right * Random.Range(-0.6f, 0.6f);
-        Vector3 to = spot + back.normalized * Random.Range(0.6f, 1.1f);
-        GameObject clod = Spawn(lab.dirtClodPrefab, from, Random.rotation);
-        Vector3 scale = clod.transform.localScale * 0.6f;
-        const float time = 0.35f;
-        for (float t = 0f; t < time; t += Time.deltaTime)
-        {
-            float u = t / time;
-            clod.transform.position = Vector3.Lerp(from, to, u) + Vector3.up * (4f * 0.5f * u * (1f - u));
-            clod.transform.localScale = scale * (u < 0.8f ? 1f : (1f - u) * 5f);
-            yield return null;
-        }
-        Destroy(clod);
-    }
-
-    // Pops up with an overshoot, bobs, then fades. Always faces the camera.
-    IEnumerator PopItem(GameObject prefab, Vector3 from)
-    {
-        GameObject item = Spawn(prefab, from, FaceCamera(from));
-        SpriteRenderer sprite = item.GetComponentInChildren<SpriteRenderer>();
-        Vector3 scale = item.transform.localScale;
-        Vector3 top = from + Vector3.up * itemRise;
-
-        const float pop = 0.3f;
-        for (float t = 0f; t < pop; t += Time.deltaTime)
-        {
-            float u = t / pop;
-            Vector3 pos = Vector3.Lerp(from, top, 1f - (1f - u) * (1f - u));
-            item.transform.SetPositionAndRotation(pos, FaceCamera(pos));
-            item.transform.localScale = scale * (u < 0.7f ? u / 0.7f * 1.25f : Mathf.Lerp(1.25f, 1f, (u - 0.7f) / 0.3f));
-            yield return null;
-        }
-        item.transform.localScale = scale;
-
-        for (float t = 0f; t < itemHold; t += Time.deltaTime)
-        {
-            Vector3 pos = top + Vector3.up * Mathf.Sin(t * 6f) * 0.05f;
-            item.transform.SetPositionAndRotation(pos, FaceCamera(pos) * Quaternion.Euler(0f, 0f, Mathf.Sin(t * 5f) * 8f));
-            yield return null;
-        }
-
-        Color c = sprite.color;
-        for (float t = 0f; t < 0.3f; t += Time.deltaTime)
-        {
-            float u = t / 0.3f;
-            sprite.color = new Color(c.r, c.g, c.b, c.a * (1f - u));
-            item.transform.position = top + Vector3.up * u * 0.3f;
-            yield return null;
-        }
-        Destroy(item);
-    }
-
     // ---------------------------------------------------------------- DEFEND
-    // Brace low with a shield ring until Milo's next turn
+    // Brace low with a shield ring: the next hit on Milo is halved
     IEnumerator Defend()
     {
         busy = true;
         lab.resultText.text = "";
+        yield return Brace();
+        lab.resultText.text = "<color=#" + Hex + ">BRACED</color>  the next hit on Milo is halved";
+        yield return new WaitForSeconds(0.4f);
+        busy = false;
+    }
+
+    // Squash down, pop the shield ring, and put Braced on Milo
+    IEnumerator Brace()
+    {
         Play(miloAnim, "HoldGround", 0.1f);
         if (shield != null) Destroy(shield);
         shield = Instantiate(shieldRingPrefab, milo.position, Quaternion.identity);
@@ -463,14 +366,37 @@ public class MiloLab : MonoBehaviour
         milo.localScale = new Vector3(miloScale.x, miloScale.y * braceScaleY, miloScale.z);
         shield.transform.localScale = shieldScale;
         defending = true;
+        lab.miloStatus.Add(LabStatus.Braced, 1);
         if (defendTag != null) defendTag.gameObject.SetActive(true);
         Shake(0.2f);
-        lab.resultText.text = "<color=#" + ColorUtility.ToHtmlStringRGB(teal) + ">BRACED</color>";
-        yield return new WaitForSeconds(0.4f);
+    }
+
+    // The brace is over: stand up, drop the shield, and walk home if he was blocking
+    void EndGuard()
+    {
+        defending = false;
+        lab.miloStatus.Remove(LabStatus.Braced);
+        if (defendTag != null) defendTag.gameObject.SetActive(false);
+        milo.localScale = miloScale;
+        if (shield != null) Destroy(shield);
+        Play(miloAnim, "Idle", 0.2f);
+        if (bodyBlocking)
+        {
+            bodyBlocking = false;
+            StartCoroutine(WalkHome());
+        }
+    }
+
+    IEnumerator WalkHome()
+    {
+        busy = true;
+        yield return ReturnHome();
         busy = false;
     }
 
     // ---------------------------------------------------------------- helpers
+
+    string Hex => ColorUtility.ToHtmlStringRGB(teal);
 
     static void Play(Animator anim, string state, float fade = 0.1f)
     {
@@ -479,13 +405,14 @@ public class MiloLab : MonoBehaviour
 
     void Shake(float force)
     {
-        if (lab.cam != null) lab.cam.GenerateImpulseWithForce(force);
+        lab.Shake(force);
     }
 
+    // Milo's results start with his name in teal
     void ShowResult(bool good, string extra = "")
     {
         string result = good ? "<color=#7CFC00>GOOD!</color>" : "<color=#FF5050>MISS</color>";
-        lab.resultText.text = result + extra;
+        lab.resultText.text = "<color=#" + Hex + ">MILO</color>  " + result + extra;
     }
 
     GameObject Spawn(GameObject prefab, Vector3 pos, Quaternion rot)
@@ -521,35 +448,11 @@ public class MiloLab : MonoBehaviour
         t.rotation = target;
     }
 
-    // Slides without turning, easing out
-    IEnumerator Slide(Transform t, Vector3 target, float time)
-    {
-        Vector3 from = t.position;
-        for (float e = 0f; e < time; e += Time.deltaTime)
-        {
-            float u = e / time;
-            t.position = Vector3.Lerp(from, target, 1f - (1f - u) * (1f - u));
-            yield return null;
-        }
-        t.position = target;
-    }
-
-    static void SetLineColor(LineRenderer line, Color c)
-    {
-        line.startColor = c;
-        line.endColor = c;
-    }
-
     // Flat direction from 'from' toward 'to'
     static Vector3 FlatTo(Vector3 to, Vector3 from)
     {
         Vector3 d = to - from;
         d.y = 0f;
         return d.normalized;
-    }
-
-    Quaternion FaceCamera(Vector3 pos)
-    {
-        return Quaternion.LookRotation(pos - lab.view.position);
     }
 }

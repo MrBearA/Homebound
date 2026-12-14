@@ -6,9 +6,12 @@ using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 // Prototype battle menu for the ability lab: a slanted command list plus a slanted move list.
-// Turns go Shebu -> Milo -> Shebu ...; the turn passes when a move (or Milo's PASS) finishes.
-// Shebu: E attack, Q abilities, R / T / Esc placeholders. Milo (teal): E attack, Q skills, R defend, F pass.
-// W/S + Enter work too. Shebu's moves are played by AbilityLab, Milo's by MiloLab. F5 resets to Shebu's turn.
+// Turns go Shebu -> Milo -> Brutus -> Shebu ...; the turn passes when a move (or Milo's PASS) finishes.
+// Brutus's turn is automatic (BrutusLab.TakeTurn); switch it off with brutusTakesTurns.
+// Shebu: E attack, Q abilities, R Scent Sight (free, keeps the turn), T / Esc placeholders.
+// Milo (teal): E attack, Q skills, R defend, F pass.
+// W/S + Enter work too. Moves cost the party's Energy (shared, kept in AbilityLab); Shebu gets +1 at the start of his turn.
+// Moves the party can't use right now are greyed out. F5 resets to Shebu's turn.
 public class LabMenu : MonoBehaviour
 {
     [Serializable]
@@ -68,6 +71,8 @@ public class LabMenu : MonoBehaviour
 
     public AbilityLab lab;
     public MiloLab milo;
+    public BrutusLab brutus;
+    public bool brutusTakesTurns = true;   // off = the party takes turns and Brutus only attacks on the dev keys
 
     [Header("Commands")]
     public GameObject commandCluster;  // hidden while the move list is open
@@ -91,8 +96,7 @@ public class LabMenu : MonoBehaviour
     public float popTime = 0.1f;       // scale pop when the selection changes
     public TMP_Text listTitle;         // ABILITIES / SKILLS
     public TMP_Text listHint;
-    public Image[] energyPips;         // header pips
-    public int energy = 5;
+    public Image[] energyPips;         // header pips: the party's Energy (AbilityLab.energy)
     public float inputDelay = 0.3f;    // menu ignores keys this long after a move ends (stops a late mashed E)
 
     [Header("Menu camera")]
@@ -128,29 +132,29 @@ public class LabMenu : MonoBehaviour
     [Header("Moves")]
     public MoveInfo[] moves =
     {
-        new MoveInfo("CHOMP", "Press E as the jaws snap shut.", 2, "TIMED: E"),
-        new MoveInfo("POUNCE", "Hold E, release in the green.", 2, "HOLD E"),
-        new MoveInfo("ZOOMIES", "Tap E as each ring closes.", 3, "TIMED: E"),
-        new MoveInfo("BIG BARK", "Mash E to grow the bark rings.", 2, "MASH E"),
-        new MoveInfo("DIG KICK", "Hit each arrow key in time.", 2, "ARROWS"),
-        new MoveInfo("PUPPY EYES", "Stop the needle in the gold.", 1, "TIMED: E"),
-        new MoveInfo("HOWL RALLY", "Press E on every beat.", 1, "RHYTHM: E"),
-        new MoveInfo("SHAKE OFF", "Alternate A and D, fast!", 2, "MASH A / D"),
+        new MoveInfo("SONIC BARK", "Hold E, let go at the top: Off balance.", 2, "HOLD E"),
+        new MoveInfo("IRON FUR", "Gold needle: block and reflect a hit.", 2, "TIMED: E"),
+        new MoveInfo("AFTERIMAGE ZOOMIES", "Tap E each lap: copies take his hit.", 3, "TIMED: E"),
+        new MoveInfo("JOY BURST", "E as the ring closes: Charmed.", 2, "TIMED: E"),
+        new MoveInfo("CONTAGIOUS YAWN", "Brutus is Sleepy: slow wind-ups.", 1, "AUTO"),
+        new MoveInfo("DUST STORM", "Mash E: Blinded, half his attacks miss.", 2, "MASH E"),
+        new MoveInfo("SCENT SIGHT", "Hold E: his mood and next attack.", 0, "HOLD E"),
+        new MoveInfo("MOON HOWL", "Finisher, Off balance only. E on the beat.", 0, "RHYTHM: E"),
     };
 
     [Header("Milo")]
     public CommandText[] miloCommands =
     {
         new CommandText("E", "ATTACK", "Quick bite"),
-        new CommandText("Q", "SKILLS", "Tug, heckle, dig"),
+        new CommandText("Q", "SKILLS", "Snarl, block, wag"),
         new CommandText("R", "DEFEND", "Brace till next turn"),
         new CommandText("F", "PASS", "Give the turn back"),
     };
     public MoveInfo[] miloMoves =
     {
-        new MoveInfo("TUG-O-WAR", "Mash E to pull Brutus off balance.", 2, "MASH E"),
-        new MoveInfo("HECKLE", "Yap and hop: Brutus goes for Milo.", 1, "AUTO"),
-        new MoveInfo("SCAVENGE", "Dig up a random item.", 1, "AUTO"),
+        new MoveInfo("SNARL", "E as the ring closes on Brutus.", 2, "TIMED: E"),
+        new MoveInfo("BODY BLOCK", "Brutus must hit Milo: hit halved.", 1, "AUTO"),
+        new MoveInfo("TAIL WAG", "Stop the needle in the gold.", 2, "TIMED: E"),
     };
 
     [Header("Toast")]
@@ -173,7 +177,9 @@ public class LabMenu : MonoBehaviour
     float inputReadyAt;
     bool menuCamOn;
     bool turnPending;       // the acting dog used its turn; it passes once the move is done
-    float slideT;           // 0 hidden, 1 fully in
+    bool brutusTurn;        // Brutus is taking his turn; Shebu's comes when he's done
+    int shownEnergy = -1;   // Energy the header pips show, so they only redraw on a change
+    float slideT;          // 0 hidden, 1 fully in
     float popStart = -1f;
     Vector2[] rowHome;
     Vector2 tipFrom, tipTo;
@@ -194,7 +200,7 @@ public class LabMenu : MonoBehaviour
 
     Color Accent => acting == 0 ? gold : teal;
     MoveInfo[] Moves => acting == 0 ? moves : miloMoves;
-    bool Busy => lab.Busy || (milo != null && milo.Busy);
+    bool Busy => lab.Busy || (milo != null && milo.Busy) || (brutus != null && brutus.Busy);
 
     void Start()
     {
@@ -228,9 +234,9 @@ public class LabMenu : MonoBehaviour
         Keyboard kb = Keyboard.current;
         if (kb != null && kb.f5Key.wasPressedThisFrame)
         {
-            turnPending = false;
+            turnPending = brutusTurn = false;
             cardsOpen = false;
-            SetTurn(0, false);
+            SetTurn(0, true); // instant: no +1 Energy on a reset
         }
 
         // The menu hides while a move plays (including the F-key dev moves)
@@ -238,8 +244,18 @@ public class LabMenu : MonoBehaviour
         if (turnPending && !busy)
         {
             turnPending = false;
-            SetTurn(1 - acting, false);
+            NextTurn();
         }
+
+        // Brutus is done: back to Shebu
+        if (brutusTurn && !busy)
+        {
+            brutusTurn = false;
+            SetTurn(0, false);
+        }
+
+        // Header pips follow the party's Energy (moves spend it, Moon Howl refills it)
+        if (lab.energy != shownEnergy) RefreshEnergy();
 
         toast.alpha = Mathf.Clamp01((toastUntil - Time.unscaledTime) / 0.3f);
         AnimateTurnTag();
@@ -248,7 +264,7 @@ public class LabMenu : MonoBehaviour
         // Move list slides in while open, out when closed or a move starts
         bool showCards = cardsOpen && !busy;
         slideT = Mathf.MoveTowards(slideT, showCards ? 1f : 0f, Time.unscaledDeltaTime / slideTime);
-        commandCluster.SetActive(!busy && !turnPending && !cardsOpen && slideT <= 0f); // back once the list has slid away
+        commandCluster.SetActive(!busy && !turnPending && !brutusTurn && !cardsOpen && slideT <= 0f); // back once the list has slid away
         cardsPanel.SetActive(slideT > 0f);
         if (slideT > 0f) AnimateList();
         if (commandCluster.activeSelf) AnimateCommands();
@@ -257,7 +273,7 @@ public class LabMenu : MonoBehaviour
         if (!busy != menuCamOn) SetMenuCam(!busy);
 
         if (busy) inputReadyAt = Time.unscaledTime + inputDelay;
-        if (busy || turnPending || kb == null || Time.unscaledTime < inputReadyAt) return;
+        if (busy || turnPending || brutusTurn || kb == null || Time.unscaledTime < inputReadyAt) return;
 
         if (cardsOpen) CardInput(kb);
         else CommandInput(kb);
@@ -265,11 +281,26 @@ public class LabMenu : MonoBehaviour
 
     // ---------------------------------------------------------------- turns
 
+    // Shebu -> Milo -> Brutus -> Shebu. Without Milo or Brutus their turn is skipped.
+    void NextTurn()
+    {
+        if (acting == 0 && milo != null) { SetTurn(1, false); return; }
+        if (brutusTakesTurns && brutus != null && brutus.TakeTurn()) { brutusTurn = true; return; }
+        SetTurn(0, false);
+    }
+
     // Retheme the menu for the acting dog and swing the menu cam over to it
     void SetTurn(int member, bool instant)
     {
         if (milo == null) member = 0;
         acting = member;
+
+        // Shebu's turn: the party gets 1 Energy back, and a heads-up when the finisher is open
+        if (acting == 0 && !instant)
+        {
+            lab.energy = Mathf.Min(lab.energy + 1, lab.maxEnergy);
+            if (lab.offBalance) Toast("BRUTUS IS OFF BALANCE: MOON HOWL!");
+        }
         Color accent = Accent;
         string hex = "#" + ColorUtility.ToHtmlStringRGB(accent);
 
@@ -313,8 +344,7 @@ public class LabMenu : MonoBehaviour
         }
         if (listHint != null) listHint.text = listHintText.Replace("#FFB627", hex).Replace("1-8", "1-" + count);
         tipEnergy.color = accent;
-        for (int i = 0; i < energyPips.Length; i++)
-            energyPips[i].color = i < energy ? accent : new Color(cream.r, cream.g, cream.b, 0.25f);
+        RefreshEnergy();
 
         cardsOpen = false;
         cardIndex = 0;
@@ -414,7 +444,7 @@ public class LabMenu : MonoBehaviour
             switch (index)
             {
                 case 0: lab.PlayAttack(); turnPending = true; break;
-                case 2: Placeholder("SNIFF"); break;
+                case 2: lab.PlayAbility(6); break; // Scent Sight: free, and Shebu keeps his turn
                 case 3: Placeholder("ITEM"); break;
                 case 4: Placeholder("RUN"); break;
             }
@@ -513,15 +543,44 @@ public class LabMenu : MonoBehaviour
         }
     }
 
-    // Close the menu and play the move; the turn passes when it's done
+    // Close the menu, pay the Energy and play the move; the turn passes when it's done
     void Pick(int index)
     {
         cardIndex = index;
         RefreshCards();
+
+        // Greyed-out moves only say why
+        string why = WhyNot(index);
+        if (why != null)
+        {
+            Toast(why);
+            return;
+        }
+
         cardsOpen = false;
+        lab.energy -= Moves[index].cost;
         if (acting == 0) lab.PlayAbility(index);
         else milo.PlaySkill(index);
-        turnPending = true;
+        bool freeLook = acting == 0 && index == 6; // Scent Sight keeps the turn
+        if (!freeLook) turnPending = true;
+    }
+
+    // Why a move can't be used right now, or null if it can
+    string WhyNot(int index)
+    {
+        if (Moves[index].cost > lab.energy) return "NOT ENOUGH ENERGY";
+        if (acting == 0 && index == 7 && !lab.offBalance) return "MOON HOWL: knock Brutus Off balance first";
+        return null;
+    }
+
+    // Header pips: one lit per point of the party's Energy
+    void RefreshEnergy()
+    {
+        shownEnergy = lab.energy;
+        Color accent = Accent;
+        for (int i = 0; i < energyPips.Length; i++)
+            energyPips[i].color = i < lab.energy ? accent : new Color(cream.r, cream.g, cream.b, 0.25f);
+        if (cardsPanel.activeSelf) RefreshCards(); // greyed rows may have changed
     }
 
     // Slide, selected row jut and the selection pop
@@ -552,11 +611,16 @@ public class LabMenu : MonoBehaviour
     void RefreshCards()
     {
         Color accent = Accent;
+        int count = Mathf.Min(Moves.Length, rows.Length);
         for (int i = 0; i < rows.Length; i++)
         {
+            // Moves that can't be used right now are dimmed
             bool on = i == cardIndex;
+            bool usable = i >= count || WhyNot(i) == null;
             rows[i].plate.color = on ? accent : ink;
-            rows[i].label.color = on ? ink : cream;
+            Color text = on ? ink : cream;
+            if (!usable) text.a = 0.4f;
+            rows[i].label.color = text;
             foreach (Image pip in rows[i].pips) pip.color = on ? ink : accent;
         }
         rows[cardIndex].root.SetAsLastSibling(); // drawn over its neighbours
@@ -566,7 +630,7 @@ public class LabMenu : MonoBehaviour
         tipNumber.text = (cardIndex + 1).ToString();
         tipName.text = m.name;
         tipHint.text = m.hint;
-        tipEnergy.text = m.cost + " ENERGY";
+        tipEnergy.text = m.cost == 0 ? "FREE" : m.cost > lab.energy ? "NEED " + m.cost + " ENERGY" : m.cost + " ENERGY";
         tipInput.text = m.input;
         popStart = Time.unscaledTime;
 
