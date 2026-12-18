@@ -7,8 +7,9 @@ using UnityEngine.InputSystem;
 // Dev-only: Milo's moves for the ability lab. LabMenu drives it on Milo's turn.
 // Shares Brutus, the prompt / result text, the gauges, the battle numbers and the VFX with AbilityLab.
 // Milo is the Shebu rig, so he plays the same clips.
+// ATTACK is a heavy two-hit combo (Shoulder Check, then a timed Headbutt) through the lab's shared hit feel.
 // Hidden dev keys: Shift+F1 Snarl, Shift+F2 Body Block, Shift+F3 Tail Wag. F5 resets him too.
-public class MiloLab : MonoBehaviour
+public partial class MiloLab : MonoBehaviour
 {
     public AbilityLab lab;             // Brutus, UI, battle numbers and shared VFX come from here
 
@@ -29,8 +30,21 @@ public class MiloLab : MonoBehaviour
 
     [Header("Shared")]
     public float runSpeed = 9f;        // running back home
-    public float attackGap = 1.2f;     // stops this far in front of Brutus
-    public float attackRunTime = 0.35f;
+    public float attackRunTime = 0.35f; // running in for Snarl
+
+    [Header("Attack: Shoulder Check + Headbutt")]
+    public float checkDashTime = 0.4f;     // slower than Shebu's dash
+    public float checkShake = 0.5f;        // extra camera shake on top of the hit feel
+    public float headbuttLead = 0.65f;     // the ring closes this long after the check
+    public float headbuttWindow = 0.2f;    // full width (s) of the gold window
+    public int checkHitFrame = 12;         // DEV_ clips (24 fps): the frame each hit lands on...
+    public float checkReach = 0.22f;       // ...and how far the clip carries Milo forward by then (m)
+    public int headbuttHitFrame = 12;
+    public float headbuttReach = 0.16f;
+    public float headbuttStepTime = 0.12f; // shuffle to the headbutt's spot as it starts
+    public float[] attackDrop = { 2f, 3f };          // less damage than Shebu...
+    public float[] attackStagger = { 12f, 20f };     // ...more stagger
+    public float[] attackWeight = { 0.6f, 0.85f };   // hit feel per hit
 
     [Header("Snarl")]
     public float snarlGap = 1.8f;      // stands a bit further off than a bite
@@ -84,7 +98,7 @@ public class MiloLab : MonoBehaviour
     void Update()
     {
         Keyboard kb = Keyboard.current;
-        if (kb != null && kb.f5Key.wasPressedThisFrame) ResetMilo();
+        if (kb != null && kb.f5Key.wasPressedThisFrame && !lab.loopOn) ResetMilo();   // ★ CHANGED no F5 restart in the Battle Loop
 
         // The shield spins and stays with Milo
         if (shield != null)
@@ -97,7 +111,7 @@ public class MiloLab : MonoBehaviour
         if (defending && !busy && !lab.miloStatus.Has(LabStatus.Braced)) EndGuard();
 
         // Hidden dev keys: Shift+F1-F3 (not while anything else plays)
-        if (kb == null || !(kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed)) return;
+        if (kb == null || lab.loopOn || !(kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed)) return;   // ★ CHANGED none in the Battle Loop
         if (lab.Busy || (lab.brutusLab != null && lab.brutusLab.Busy)) return;
         if (kb.f1Key.wasPressedThisFrame) PlaySkill(0);
         else if (kb.f2Key.wasPressedThisFrame) PlaySkill(1);
@@ -124,7 +138,43 @@ public class MiloLab : MonoBehaviour
     public void PlayAttack()
     {
         if (busy) return;
-        StartCoroutine(PlayMove(QuickBite()));
+        StartCoroutine(PlayMove(ShoulderCheck()));
+    }
+
+    // ★ NEW One clip attack on its own, picked from the menu list: 0 Shoulder Check, 1 Headbutt
+    public void PlaySingleAttack(int hit)
+    {
+        if (busy) return;
+        StartCoroutine(PlayMove(SingleAttack(hit)));
+    }
+
+    // ★ NEW The same slow dash, then just that clip and its hit
+    IEnumerator SingleAttack(int hit)
+    {
+        int hits = 0;
+        float totalDrop = 0f, staggerBefore = lab.stagger;
+
+        Vector3 to = lab.ContactSpot(milo, hit == 0 ? checkReach : headbuttReach);
+
+        if (hit == 0)
+        {
+            yield return lab.RunIn(milo, miloAnim, to, "ShoulderCheck", checkHitFrame, 0.85f);
+            AttackHit(0, ref totalDrop, ref hits);
+            Shake(checkShake);
+        }
+        else
+        {
+            yield return lab.RunIn(milo, miloAnim, to, "Headbutt", headbuttHitFrame, 0.85f);
+            Play(brutusAnim, "Stagger", 0.05f);
+            AttackHit(1, ref totalDrop, ref hits);
+            lab.prompt.text = "HEADBUTT!";
+        }
+
+        float staggerGained = lab.offBalance ? 100f - staggerBefore : lab.stagger - staggerBefore;
+        lab.resultText.text = "<color=#" + Hex + ">MILO " + (hit == 0 ? "SHOULDER CHECK" : "HEADBUTT") + "</color>  -" + Mathf.RoundToInt(totalDrop)
+            + " HOSTILITY  +" + Mathf.RoundToInt(staggerGained) + " STAGGER" + (lab.offBalance ? "  <color=#FFB627>OFF BALANCE!</color>" : "");
+        yield return AbilityLab.WaitForClip(miloAnim);
+        Play(miloAnim, "Idle");
     }
 
     // 0 Snarl, 1 Body Block, 2 Tail Wag
@@ -210,22 +260,57 @@ public class MiloLab : MonoBehaviour
         Play(brutusAnim, "Idle", 0.25f);
     }
 
-    // ---------------------------------------------------------------- ATTACK
-    // Same quick bite as Shebu's attack
-    IEnumerator QuickBite()
+    // ---------------------------------------------------------------- ATTACK: SHOULDER CHECK + HEADBUTT
+    // The heavy big brother: slower and weightier than Shebu's combo, more stagger, less damage.
+    // Hit 1 Shoulder Check: a slower dash, then the ShoulderCheck clip and a heavy shake.
+    // Then a ring closes on Brutus: E in its gold window for Hit 2 Headbutt (the Headbutt clip), a big stagger.
+    // Milo stops short of Brutus by each clip's reach, so he ends on him, not inside him.
+    IEnumerator ShoulderCheck()
     {
-        Play(miloAnim, "Run");
-        yield return MoveTo(milo, brutus.position + ToMilo * attackGap, attackRunTime);
-        Play(miloAnim, "Parry", 0.05f);
-        yield return new WaitForSeconds(0.12f);
+        int hits = 0;
+        float totalDrop = 0f, staggerBefore = lab.stagger;
 
-        Spawn(lab.hitSparkPrefab, BrutusCentre + ToMilo * 0.6f, Quaternion.identity);
-        Play(brutusAnim, "Hurt", 0.05f);
-        Shake(0.4f);
-        lab.resultText.text = "<color=#" + Hex + ">MILO BITES</color>" + lab.HitBrutus(null, 4f, 8f);
-        yield return new WaitForSeconds(0.3f);
+        // Hit 1: Shoulder Check
+        yield return lab.RunIn(milo, miloAnim, lab.ContactSpot(milo, checkReach), "ShoulderCheck", checkHitFrame, 0.85f);
+        AttackHit(0, ref totalDrop, ref hits);
+        Shake(checkShake);
+
+        // The gold window for the headbutt (the check clip plays on meanwhile)
+        int grade = 0;
+        yield return lab.TimedRing(() => BrutusCentre, 1.4f, headbuttLead, g => grade = g, headbuttWindow, headbuttWindow);
+        if (grade == 0) lab.prompt.text = "MISS";
+        else
+        {
+            // Hit 2: Headbutt
+            StartCoroutine(AbilityLab.Slide(milo, lab.ContactSpot(milo, headbuttReach), headbuttStepTime));
+            yield return lab.ToHitFrame(miloAnim, "Headbutt", headbuttHitFrame);
+            Play(brutusAnim, "Stagger", 0.05f);
+            AttackHit(1, ref totalDrop, ref hits);
+        }
+
+        float staggerGained = lab.offBalance ? 100f - staggerBefore : lab.stagger - staggerBefore;
+        lab.resultText.text = "<color=#" + Hex + ">MILO x" + hits + "</color>  -" + Mathf.RoundToInt(totalDrop) + " HOSTILITY  +"
+            + Mathf.RoundToInt(staggerGained) + " STAGGER" + (lab.offBalance ? "  <color=#FFB627>OFF BALANCE!</color>" : "");
+        yield return AbilityLab.WaitForClip(miloAnim);
         Play(miloAnim, "Idle");
     }
+
+    // One of Milo's hits lands, through the lab's shared hit feel
+    void AttackHit(int i, ref float totalDrop, ref int hits)
+    {
+        lab.HitBrutus(null, Pick(attackDrop, i), Pick(attackStagger, i));
+        totalDrop += lab.lastDrop;
+        hits++;
+        if (i == 0) brutusAnim.Play("Hurt", 0, 0f);
+        lab.HitFeel(brutus, BrutusCentre + ToMilo * 0.5f, -ToMilo, Pick(attackWeight, i), lab.lastDrop, lab.BrutusNumberColor);
+        lab.prompt.text = i == 0 ? "CHECK!" : "x2";
+    }
+
+    static float Pick(float[] values, int i)
+    {
+        return values == null || values.Length == 0 ? 0f : values[Mathf.Clamp(i, 0, values.Length - 1)];
+    }
+
 
     // ---------------------------------------------------------------- SNARL (Loud)
     // Squares up to Brutus; a ring closes on him: press E as it closes for a volley of teal bark rings.
@@ -400,7 +485,7 @@ public class MiloLab : MonoBehaviour
 
     static void Play(Animator anim, string state, float fade = 0.1f)
     {
-        anim.CrossFadeInFixedTime(state, fade);
+        if (anim.isActiveAndEnabled) anim.CrossFadeInFixedTime(state, fade);   // not while he's out of the party
     }
 
     void Shake(float force)

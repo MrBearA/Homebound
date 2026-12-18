@@ -1,16 +1,25 @@
 using System.Collections;
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
 // Dev-only: Brutus's turn. He attacks a dog so the dodge / parry timing can be tested.
 // LabMenu gives him a turn after the party (TakeTurn); the dev keys start an attack directly.
 // Hidden dev keys: F10 Feint, F11 Double Snap, F12 Thunder Bark,
-// Shift+F10 Lunge, Shift+F11 Ground Stomp, Shift+F12 Rage Mode on / off.
-// Space dodges, F parries. F5 during an attack cancels it and resets the lab.
+// Shift+F10 Lunge, Shift+F11 Ground Stomp, Shift+F12 Rage Mode on / off,
+// Ctrl+5 Crushing Pounce, Ctrl+6 Scruff Shake, Ctrl+7 Brick Wall, Ctrl+8 Stampede (Rage only).
+// Alt+1-8: the Body Set test attacks (Hukay Tira, Bakod Bagsak, Habol Ikot, Tahol Bomba,
+// Higa Hulog, Hila Tali, Upo Bigat, Ugong Tapak), see BrutusLab.BodySet.
+// Space dodges, F parries, A/D mashes free of Scruff Shake. F5 during an attack cancels it and resets the lab.
+// Every attack starts with a red "!" over his head (the red star in Rage).
+// He crouches (squash) to wind up and stretches into a lunge. His hits use the lab's shared hit feel on the dog:
+// hit-stop, knockback with a dust puff, a red flash and a red damage number.
+// A parry in the last part of the window is PERFECT (slow-mo, a bright spark). Parry every strike of an attack
+// and the dog counters (Shebu bites, Milo headbutts).
 // Statuses change his turn: Off balance or Charmed = he skips it, Sleepy = slower wind-ups,
 // Blinded = half his attacks miss, a Shebu copy (Afterimage) takes the hit, Body Block = he must hit Milo.
-public class BrutusLab : MonoBehaviour
+public partial class BrutusLab : MonoBehaviour
 {
     [Header("Dogs")]
     public Transform brutus;
@@ -24,7 +33,7 @@ public class BrutusLab : MonoBehaviour
     public MiloLab milo;     // optional: no attack while Milo is mid-move; he's the target while body-blocking
 
     [Header("VFX (Assets/Prefabs/DevLab)")]
-    public GameObject windupFlashPrefab;  // white flare over Brutus' head
+    public GameObject windupFlashPrefab;  // red "!" over Brutus' head (a sprite or a TextMeshPro child)
     public GameObject rushFlashPrefab;    // red star: the Rage Mode glow and his wind-up flash in Rage
 
     [Header("Shared")]
@@ -45,7 +54,6 @@ public class BrutusLab : MonoBehaviour
     public float hopHeight = 0.7f;      // the dog's jump on Space (ground waves)
     public float hopTime = 0.4f;
     public float parryShake = 1f;
-    public float hitShake = 0.5f;
 
     [Header("Damage (Courage) and stagger")]
     public int lungePower = 6;
@@ -56,6 +64,23 @@ public class BrutusLab : MonoBehaviour
     public int dizzyTurns = 2;          // Ground Stomp hit
     public float parryStagger = 15f;
     public float rageParryStagger = 50f; // parrying him in Rage = big stagger
+
+    [Header("Hit feel")]
+    public float squashAmount = 0.15f;     // wind-up crouch: this much lower, half as much wider
+    public float stretchAmount = 0.18f;    // lunge: this much longer along his facing
+    public float weightPerPower = 0.09f;   // hit feel on the dog: power 6 = 0.54 (0 light .. 1 finisher)
+    public float hitDustSize = 0.7f;       // dust puff where the dog is knocked back
+
+    [Header("Perfect parry and counter")]
+    public float perfectParryWindow = 0.04f; // seconds before impact (the last part of the parry window)
+    public float perfectSlowScale = 0.2f;
+    public float perfectSlowTime = 0.35f;    // real seconds of slow-mo
+    public float perfectSparkSize = 2.6f;
+    public float perfectStaggerBonus = 1.5f; // stagger from a perfect parry, times this
+    public float counterDashTime = 0.15f;
+    public float counterDrop = 4f;
+    public float counterStagger = 20f;
+    public float counterWeight = 0.8f;
 
     [Header("Flash")]
     public float flashHeight = 1.4f;  // above Brutus' feet, scaled with him
@@ -82,8 +107,6 @@ public class BrutusLab : MonoBehaviour
     public float puffEvery = 0.05f;        // a dust puff behind the wave this often
 
     [Header("Ground Stomp")]
-    public float stompWindup = 0.7f;
-    public float stompRear = 25f;          // degrees he rears up before the stomp
     public float stompSpeed = 5f;          // the dust ring grows this fast (m/s)
     public float stompDodgeWindow = 0.3f;
 
@@ -102,9 +125,58 @@ public class BrutusLab : MonoBehaviour
     public float blindMissChance = 0.5f;
     public float missOffset = 1.3f;        // a blind strike lands this far to the side
 
+    [Header("Crushing Pounce")]
+    public float pounceLead = 0.35f;       // a still, angry beat after the "!" before the jump clip starts
+    public int pouncePower = 7;
+    public float pounceRingDelay = 0.3f;   // landing to the ground ring
+    public float pounceRingTime = 0.45f;   // the ring reaches the target this long after it starts
+    public int pounceRingPower = 3;
+
+    [Header("Scruff Shake")]
+    public int scruffShakes = 3;
+    public float scruffShakeTime = 0.45f;  // one shake, side to side
+    public int scruffShakePower = 2;       // Courage lost per shake
+    public int scruffEscapeMashes = 8;     // A/D presses to wriggle free
+    public float scruffTossTime = 0.45f;
+
+    [Header("Brick Wall")]
+    public float wallStanceTime = 1f;
+
+    [Header("Stampede (Rage only)")]
+    public int stampedeCharges = 3;
+    public float stampedeWindup = 0.5f;    // first charge; each next one is quicker
+    public float stampedeChargeTime = 0.4f;
+    public float stampedeSpeedUp = 0.75f;  // each charge's wind-up and run take this much of the last
+    public float stampedeRunUp = 3f;       // he backs off this far between charges
+    public int stampedePower = 5;
+    public float stampedeShake = 0.6f;     // grows with each charge
+
+    [Header("Attack clips (DEV_ clips, 24 fps)")]
+    public float clipFps = 24f;
+    public float clipContactGap = 1.45f;   // root to root when his nose meets the dog's
+    public int pounceHitFrame = 19;        // the frame each hit lands on...
+    public float pounceReach = 0.48f;      // ...and how far the clip carries him forward by then (m)
+    public int scruffGrabFrame = 10;
+    public float scruffReach = 0.22f;
+    public float scruffHang = 0.35f;       // the caught dog hangs this far below his snout
+    public int rearUpHitFrame = 17;        // Ground Stomp: the front paws come down
+    public float rearUpReach = 0.12f;
+    public float chargeReach = 0.12f;      // Stampede: the Charge loop runs this far ahead of his root
+    public float clipFade = 0.05f;
+
+    [HideInInspector] public int[] turnPool;   // ★ NEW when set (LabMenu's clip test), his turn only picks from these attacks
+
     enum Outcome { None, Dodge, Parry, TooEarly, Hit }
 
-    static readonly string[] attackNames = { "LUNGE", "FEINT", "DOUBLE SNAP", "THUNDER BARK", "GROUND STOMP" };
+    static readonly string[] attackNames =
+    {
+        "LUNGE", "FEINT", "DOUBLE SNAP", "THUNDER BARK", "GROUND STOMP",
+        "CRUSHING POUNCE", "SCRUFF SHAKE", "BRICK WALL", "STAMPEDE",
+        "HUKAY TIRA", "BAKOD BAGSAK", "HABOL IKOT", "TAHOL BOMBA",          // 9-16: the Body Set test attacks
+        "HIGA HULOG", "HILA TALI", "UPO BIGAT", "UGONG TAPAK",
+        "CHEST PUFF",                                                     // 17: Dog Language, the Proud tell
+    };
+    const int BrickWall = 7, Stampede = 8;
 
     Vector3 brutusHome, brutusScale;
     Quaternion brutusHomeRot;
@@ -114,6 +186,7 @@ public class BrutusLab : MonoBehaviour
     readonly List<GameObject> spawned = new List<GameObject>();
     GameObject rageGlow;
     Light rageLight;
+    GameObject wallRing;     // shown at his feet while his Brick Wall is up
 
     // This attack's target, and where Brutus actually aims (a copy, or off to the side when Blinded)
     Transform tgt;
@@ -129,6 +202,12 @@ public class BrutusLab : MonoBehaviour
     Outcome pressed;
     float impactAt;          // when the current strike lands (infinity during a fake)
     float strikeDodge, strikeParry;
+    Coroutine dodgeMove;     // the sidestep or hop a Space press started
+    bool perfectPress;       // the parry came in the last part of the window
+
+    // Counter check for the whole attack: parryable strikes, how many were parried, and any hit taken
+    int parryable, parried;
+    bool tookHit;
 
     public bool Busy => attacking;
 
@@ -151,6 +230,7 @@ public class BrutusLab : MonoBehaviour
     void Update()
     {
         UpdateRageGlow();
+        UpdateWall();
 
         Keyboard kb = Keyboard.current;
         if (kb == null) return;
@@ -167,7 +247,22 @@ public class BrutusLab : MonoBehaviour
             return;
         }
 
-        // Dev keys
+        // Dev keys (Alt+1-8: the Body Set test attacks, Alt+9: Chest Puff)
+        if (lab.loopOn) return;   // ★ NEW none in the Battle Loop (his turn there is the Guard Rush)
+        if (DogLanguageKeys(kb)) return;
+        if (BodyAttackKeys(kb)) return;
+        if (kb.leftCtrlKey.isPressed || kb.rightCtrlKey.isPressed)
+        {
+            if (kb.digit5Key.wasPressedThisFrame) Attack(5);
+            else if (kb.digit6Key.wasPressedThisFrame) Attack(6);
+            else if (kb.digit7Key.wasPressedThisFrame) Attack(7);
+            else if (kb.digit8Key.wasPressedThisFrame)
+            {
+                if (lab.Rage) Attack(Stampede);
+                else lab.resultText.text = "<color=#FF4A3D>STAMPEDE</color> needs Rage Mode (Shift+F12)";
+            }
+            return;
+        }
         if (kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed)
         {
             if (kb.f10Key.wasPressedThisFrame) Attack(0);
@@ -187,13 +282,17 @@ public class BrutusLab : MonoBehaviour
     // Brutus's turn from the menu: plays the attack Scent Sight would have shown. False if it can't start.
     public bool TakeTurn()
     {
+        if (turnPool != null && turnPool.Length > 0 && System.Array.IndexOf(turnPool, nextAttack) < 0) RollNext();   // ★ NEW planned before the pool was set
+        if (RageOnly(nextAttack) && !lab.Rage) RollNext(); // Rage ended since he planned it
+        else if (nextAttack == ChestPuff && !lab.IsProud && !puffQueued) RollNext(); // no longer Proud
         return Attack(nextAttack);
     }
 
-    // 0 Lunge, 1 Feint, 2 Double Snap, 3 Thunder Bark, 4 Ground Stomp. Ignored while anything else is playing.
+    // 0 Lunge, 1 Feint, 2 Double Snap, 3 Thunder Bark, 4 Ground Stomp,
+    // 5 Crushing Pounce, 6 Scruff Shake, 7 Brick Wall, 8 Stampede. Ignored while anything else is playing.
     public bool Attack(int index)
     {
-        if (attacking || lab.Busy || (milo != null && milo.Busy)) return false;
+        if (attacking || lab.Busy || (milo != null && milo.Busy) || (lab.pip != null && lab.pip.Busy)) return false;
         StartCoroutine(PlayTurn(index));
         return true;
     }
@@ -219,18 +318,30 @@ public class BrutusLab : MonoBehaviour
 
         if (lab.offBalance) yield return Stumble();
         else if (lab.brutusStatus.Has(LabStatus.Charmed)) yield return CharmedSkip();
+        else if (BodySetSkip()) yield return BodySetTurn();   // Drowsy, chasing Pip, or the party's dome
         else
         {
             // A Shebu copy takes the hit, or (Blinded) he may miss outright
-            bool decoy = !tgtIsMilo && lab.shebuStatus.Has(LabStatus.Decoy);
-            bool blindMiss = !decoy && lab.brutusStatus.Has(LabStatus.Blinded) && Random.value < blindMissChance;
+            // (Brick Wall attacks no one, so it can't be fooled or miss)
+            bool strikes = index != BrickWall;
+            bool decoy = strikes && !tgtIsMilo && lab.shebuStatus.Has(LabStatus.Decoy);
+            bool blindMiss = strikes && !decoy && lab.brutusStatus.Has(LabStatus.Blinded) && Random.value < blindMissChance;
             missReason = decoy ? "HIT A COPY!" : blindMiss ? "MISSED! (BLINDED)" : "";
             aim = decoy ? lab.DecoySpot : tgtStart;
             if (blindMiss) aim += Vector3.Cross(Vector3.up, Flat(tgtStart - brutus.position).normalized) * missOffset;
 
             lab.resultText.text = Title(index);
-            yield return RunAttack(index);
-            if (decoy) lab.UseDecoy();
+            parryable = parried = 0;
+            tookHit = false;
+            if (lab.brutusStatus.Has(LabStatus.Turned)) yield return TurnedAround();
+            if (lab.brutusPause > 0f) yield return Hesitate();                       // Curve Walk vs Proud
+            if (lab.brutusStatus.Has(LabStatus.WindupCancelled)) yield return BowBack(); // Play Bow
+            else
+            {
+                yield return RunAttack(index);
+                if (decoy) lab.UseDecoy();
+                else if (missReason == "" && parryable > 0 && parried == parryable && !tookHit) yield return Counter();
+            }
         }
 
         // Result stays up, then everyone goes back to their spot
@@ -255,6 +366,12 @@ public class BrutusLab : MonoBehaviour
             case 2: yield return DoubleSnap(); break;
             case 3: yield return ThunderBark(); break;
             case 4: yield return GroundStomp(); break;
+            case 5: yield return CrushingPounce(); break;
+            case 6: yield return ScruffShake(); break;
+            case 7: yield return BrickWallStance(); break;
+            case 8: yield return StampedeCharges(); break;
+            case ChestPuff: yield return ChestPuffAttack(); break;
+            default: yield return BodyAttack(index); break;
         }
     }
 
@@ -265,13 +382,29 @@ public class BrutusLab : MonoBehaviour
         if (tgtIsMilo) s += "  at MILO";
         if (lab.Rage) s += "  <color=#FF4A3D>RAGE: faster</color>";
         if (lab.brutusStatus.Has(LabStatus.Sleepy)) s += "  SLEEPY: slow wind-up";
+        if (lab.brutusStatus.Has(LabStatus.SlowedWindup)) s += "  TURNED AWAY FROM: slow wind-up";
         if (lab.brutusStatus.Has(LabStatus.Blinded)) s += "  BLINDED";
         return s;
     }
 
+    // Stampede, Bakod Bagsak and Upo Bigat are only in the draw while he's in Rage
+    // Chest Puff is the Proud tell: only drawn while he's Proud, and then often (chestPuffChance)
     void RollNext()
     {
-        nextAttack = Random.Range(0, attackNames.Length);
+        puffQueued = false;
+        if (turnPool != null && turnPool.Length > 0)   // ★ NEW clip test: only the pool (Rage-only ones need Rage)
+        {
+            for (int tries = 0; tries < 20; tries++)
+            {
+                nextAttack = turnPool[Random.Range(0, turnPool.Length)];
+                if (!RageOnly(nextAttack) || lab.Rage) return;
+            }
+            nextAttack = 5;   // Crushing Pounce
+            return;
+        }
+        if (lab.IsProud && Random.value < chestPuffChance) { nextAttack = ChestPuff; return; }
+        do nextAttack = Random.Range(0, attackNames.Length);
+        while ((RageOnly(nextAttack) && !lab.Rage) || nextAttack == ChestPuff);
     }
 
     void Finish()
@@ -289,6 +422,7 @@ public class BrutusLab : MonoBehaviour
     {
         StopAllCoroutines();
         brutus.localScale = brutusScale;
+        brutusAnim.speed = 1f;
         Finish();
         lab.ResetLab();
     }
@@ -320,6 +454,8 @@ public class BrutusLab : MonoBehaviour
     {
         if (lab.brutusStatus.Has(LabStatus.Sleepy)) time *= sleepyWindup;
         if (lab.Rage) time *= rageWindup;
+        if (lab.brutusStatus.Has(LabStatus.Turned)) time *= turnedWindup;
+        if (lab.brutusStatus.Has(LabStatus.SlowedWindup)) time *= lab.windupSlow;   // Turn Away
         return time;
     }
 
@@ -339,6 +475,7 @@ public class BrutusLab : MonoBehaviour
         strikeParry = parry;
         canParry = parryOk;
         hopDodge = hop;
+        perfectPress = false;
     }
 
     // First press of a strike: react now, judge it against the impact time
@@ -348,13 +485,14 @@ public class BrutusLab : MonoBehaviour
         if (parry)
         {
             pressed = rel >= -strikeParry && rel <= lateGrace ? Outcome.Parry : Outcome.TooEarly;
+            perfectPress = pressed == Outcome.Parry && rel >= -perfectParryWindow;
             Play(tgtAnim, "Parry", 0.05f);
         }
         else
         {
             pressed = rel >= -strikeDodge && rel <= lateGrace ? Outcome.Dodge : Outcome.TooEarly;
             Play(tgtAnim, "Dodge", 0.05f);
-            StartCoroutine(hopDodge ? Hop() : Sidestep());
+            dodgeMove = StartCoroutine(hopDodge ? Hop() : backDodge ? BackStep() : Sidestep());
         }
     }
 
@@ -394,7 +532,9 @@ public class BrutusLab : MonoBehaviour
         yield return WindUp(Windup(windupTime));
 
         Play(brutusAnim, "Lunge", 0.05f);
+        Stretch(0.5f);
         yield return Move(brutus, brutus.position + Forward * fakeLunge, fakeLungeTime);
+        ResetScale();
         Play(brutusAnim, "Idle", 0.1f);
         yield return new WaitForSeconds(Windup(feintPause));
 
@@ -457,10 +597,12 @@ public class BrutusLab : MonoBehaviour
         Play(brutusAnim, "Idle_Angry", 0.1f);
         Flash(WindupPrefab, flashSize * 1.3f, wind);
         yield return WindUp(wind);
+        Stretch(0.6f);   // the bark throws him forward
 
         // The bark: a ring bursts at his mouth and the camera kicks
         Play(brutusAnim, "Lunge", 0.03f);
         Shake(0.6f);
+        StartCoroutine(SettleScale(0.2f));
         Vector3 mouth = brutus.position + Forward * 0.9f + Vector3.up * 0.9f;
         GameObject burst = Spawn(lab.barkRingPrefab, mouth, Quaternion.LookRotation(Forward));
         burst.transform.localScale = Vector3.one * 1.6f;
@@ -503,30 +645,16 @@ public class BrutusLab : MonoBehaviour
     IEnumerator GroundStomp()
     {
         yield return TurnTo(brutus, Quaternion.LookRotation(Forward), 0.15f);
-        float wind = Windup(stompWindup);
+        float wind = Windup(rearUpHitFrame / clipFps);
         Flash(WindupPrefab, flashSize, wind);
 
-        // Rears up on his back legs...
-        Quaternion face = brutus.rotation;
-        for (float t = 0f; t < wind; t += Time.deltaTime)
-        {
-            brutus.rotation = face * Quaternion.Euler(-stompRear * Mathf.Sin(t / wind * Mathf.PI * 0.5f), 0f, 0f);
-            yield return null;
-        }
-        // ...and slams down
-        Quaternion top = brutus.rotation;
-        for (float t = 0f; t < 0.08f; t += Time.deltaTime)
-        {
-            brutus.rotation = Quaternion.Slerp(top, face, t / 0.08f);
-            yield return null;
-        }
-        brutus.rotation = face;
-        Play(brutusAnim, "Lunge", 0.03f);
+        // Rears up on his back legs and slams down (the RearUp clip)
+        yield return ClipTo("RearUp", rearUpHitFrame, wind, brutus.position);
         Shake(1f);
-        Spawn(lab.dustRingPrefab, brutus.position + Vector3.up * 0.05f, Quaternion.identity).transform.localScale = Vector3.one * 1.6f;
+        Vector3 centre = brutus.position + Forward * rearUpReach;   // where the front paws land
+        Spawn(lab.dustRingPrefab, centre + Vector3.up * 0.05f, Quaternion.identity).transform.localScale = Vector3.one * 1.6f;
 
         // The ring spreads; it reaches the target after 'travel' seconds (a blind stomp falls short)
-        Vector3 centre = brutus.position;
         float dist = Flat(aim - centre).magnitude;
         float travel = Strike(dist / stompSpeed);
         bool fallsShort = missReason.StartsWith("MISSED"); // blind: the ring dies out before it reaches anyone
@@ -569,6 +697,271 @@ public class BrutusLab : MonoBehaviour
             yield return null;
         }
         Destroy(ring);
+    }
+
+    // ---------------------------------------------------------------- CRUSHING POUNCE
+    // A big jump that lands on the target: dodge or parry the landing.
+    // The landing then sends a ring out along the ground: jump it with Space, or the dog is hit and Dizzy.
+    IEnumerator CrushingPounce()
+    {
+        yield return TurnTo(brutus, Quaternion.LookRotation(Forward), 0.15f);
+        float lead = Windup(pounceLead), air = Strike(pounceHitFrame / clipFps);
+        Listen(Time.time + lead + air, dodgeWindow, parryWindow);
+        Flash(WindupPrefab, flashSize, flashTime);
+        Play(brutusAnim, "Idle_Angry", 0.1f);
+        yield return new WaitForSeconds(lead);
+
+        // The jump (the Pounce clip), carried across the gap so he lands just in front of the target
+        yield return ClipTo("Pounce", pounceHitFrame, air, ClipSpot(pounceReach));
+        Shake(1.2f);
+        Spawn(lab.dustRingPrefab, brutus.position + Forward * pounceReach + Vector3.up * 0.05f, Quaternion.identity).transform.localScale = Vector3.one * 1.4f;
+
+        Outcome landing = Outcome.None;
+        yield return Judge(r => landing = r);
+        Resolve(landing, true, parryShake, pouncePower);
+        string first = lab.resultText.text;
+
+        // The shock of the landing runs out along the ground
+        yield return new WaitForSeconds(pounceRingDelay);
+        Vector3 centre = brutus.position + Forward * pounceReach;
+        float dist = Mathf.Max(0.3f, Flat(aim - centre).magnitude);
+        float travel = Strike(pounceRingTime);
+        bool fallsShort = missReason.StartsWith("MISSED");
+        StartCoroutine(StompRing(centre, fallsShort ? dist * 0.6f : dist * 1.8f, travel / dist));
+        Listen(Time.time + travel, stompDodgeWindow, 0f, false, true);
+        lab.prompt.text = "SPACE!";
+        yield return new WaitForSeconds(travel);
+
+        Outcome ring = Outcome.None;
+        yield return Judge(r => ring = r);
+        bool hurt = Resolve(ring, false, 0f, pounceRingPower);
+        if (hurt)
+        {
+            lab.StatusOf(tgtIsMilo).Add(LabStatus.Dizzy, dizzyTurns, true);
+            lab.resultText.text += "  <color=#FFB627>DIZZY " + dizzyTurns + "</color>";
+        }
+        if (missReason == "") lab.resultText.text = "LANDING: " + first + "   RING: " + lab.resultText.text;
+        Play(brutusAnim, "Idle", 0.2f);
+    }
+
+    // ---------------------------------------------------------------- SCRUFF SHAKE
+    // A lunging bite (dodge or parry). If it lands he lifts the dog by the scruff and shakes it:
+    // a small Courage hit per shake, then he tosses it back. Mash A/D to wriggle free early.
+    IEnumerator ScruffShake()
+    {
+        yield return WalkIn();
+        float wind = Windup(windupTime), strike = Strike(scruffGrabFrame / clipFps);
+        Listen(Time.time + wind + strike, dodgeWindow, parryWindow);
+        Flash(WindupPrefab, flashSize, flashTime);
+        Play(brutusAnim, "Idle_Angry", 0.1f);
+        yield return new WaitForSeconds(wind);
+        yield return ClipTo("ScruffShake", scruffGrabFrame, strike, ClipSpot(scruffReach));
+
+        Outcome result = Outcome.None;
+        yield return Judge(r => result = r);
+        if (missReason != "" || Avoided(result))
+        {
+            Resolve(result, true, parryShake, 0);
+            yield break;
+        }
+
+        // Caught: up by the scruff (a too-early sidestep stops where it is)
+        if (dodgeMove != null) StopCoroutine(dodgeMove);
+        Keyboard kb = Keyboard.current;
+        int before = tgtIsMilo ? lab.miloCourage : lab.shebuCourage;
+        Transform snout = Snout();
+        Vector3 Hold() => snout.position + Vector3.down * scruffHang;
+        lab.prompt.text = "CAUGHT!";
+        Play(tgtAnim, "Hurt", 0.05f);
+        yield return Move(tgt, Hold(), 0.15f, false);
+
+        int mashes = 0, shakes = 0;
+        bool free = false;
+        for (int k = 0; k < scruffShakes && !free; k++)
+        {
+            for (float t = 0f; t < scruffShakeTime; t += Time.deltaTime)
+            {
+                if (kb != null && (kb.aKey.wasPressedThisFrame || kb.dKey.wasPressedThisFrame)) mashes++;
+                if (mashes >= scruffEscapeMashes) { free = true; break; }
+                // The clip does the shaking; it starts over from the grab while the shakes last
+                AnimatorStateInfo st = brutusAnim.GetCurrentAnimatorStateInfo(0);
+                if (!brutusAnim.IsInTransition(0) && st.IsName("ScruffShake") && st.normalizedTime >= 0.98f)
+                    brutusAnim.Play("ScruffShake", 0, scruffGrabFrame / clipFps / st.length);
+                float swing = Mathf.Sin(t / scruffShakeTime * Mathf.PI * 2f);
+                tgt.SetPositionAndRotation(Hold(), tgtStartRot * Quaternion.Euler(0f, 0f, 35f * swing));
+                lab.prompt.text = "MASH A / D!  " + mashes + "/" + scruffEscapeMashes;
+                yield return null;
+            }
+            if (free) break;
+            shakes++;
+            Hurt(scruffShakePower, "SHAKE " + shakes, false); // held in his jaws: no knockback
+            Shake(0.3f + 0.15f * k);
+        }
+
+        // Wriggled free: drops and scrambles home. Otherwise: tossed back home.
+        lab.prompt.text = free ? "ESCAPED!" : "TOSSED!";
+        Play(tgtAnim, free ? "Dodge" : "Hurt", 0.05f);
+        if (!free) Play(brutusAnim, "Lunge", 0.03f);
+        float time = free ? 0.3f : scruffTossTime;
+        float height = free ? 0.3f : 1f;
+        Vector3 from = tgt.position;
+        for (float t = 0f; t < time; t += Time.deltaTime)
+        {
+            float u = t / time;
+            tgt.position = Vector3.Lerp(from, tgtStart, u) + Vector3.up * (4f * height * u * (1f - u));
+            yield return null;
+        }
+        tgt.SetPositionAndRotation(tgtStart, tgtStartRot);
+        if (!free)
+        {
+            Spawn(lab.dustRingPrefab, tgtStart + Vector3.up * 0.05f, Quaternion.identity);
+            Shake(0.6f);
+        }
+
+        int lost = before - (tgtIsMilo ? lab.miloCourage : lab.shebuCourage);
+        lab.resultText.text = (tgtIsMilo ? "MILO" : "SHEBU") + " -" + lost + " COURAGE  " + shakes + "/" + scruffShakes + " SHAKES"
+            + (free ? "  <color=#7CFC00>ESCAPED!</color>" : "  TOSSED");
+        Play(brutusAnim, "Idle", 0.2f);
+    }
+
+    // ---------------------------------------------------------------- BRICK WALL
+    // No attack: he plants his feet. Wall for 1 turn: the next Loud or Firm party move bounces back
+    // and hurts its user. A Gentle move works as normal and ends the Wall.
+    IEnumerator BrickWallStance()
+    {
+        yield return TurnTo(brutus, Quaternion.LookRotation(Forward), 0.15f);
+        Flash(WindupPrefab, flashSize, flashTime);
+        yield return new WaitForSeconds(flashTime);
+
+        Play(brutusAnim, "BrickWall", 0.1f);   // not looping: it holds on its last frame
+        Shake(0.8f);
+        Spawn(lab.dustRingPrefab, brutus.position + Vector3.up * 0.05f, Quaternion.identity).transform.localScale = Vector3.one * 1.4f;
+        lab.brutusStatus.Add(LabStatus.Wall, 1, true); // lasts through the party's next turn
+        lab.prompt.text = "BRICK WALL!";
+        lab.resultText.text = "<color=#FF5050>BRUTUS</color> braces: Loud and Firm moves bounce back. Gentle moves get through.";
+        yield return new WaitForSeconds(wallStanceTime);
+    }
+
+    // Brick-red ring at his feet while the Wall is up, and the BrickWall pose held on its last frame
+    // (a hit reaction or a return to Idle goes back into it)
+    void UpdateWall()
+    {
+        bool on = lab.brutusStatus.Has(LabStatus.Wall);
+        if (!attacking && !brutusAnim.IsInTransition(0))
+        {
+            AnimatorStateInfo st = brutusAnim.GetCurrentAnimatorStateInfo(0);
+            bool settled = st.IsName("Idle") || (st.normalizedTime >= 1f && !st.IsName("BrickWall")); // Idle, or a finished hit reaction
+            if (on && settled) brutusAnim.CrossFade("BrickWall", 0.15f, 0, 1f);
+            else if (!on && st.IsName("BrickWall")) Play(brutusAnim, "Idle", 0.2f);
+        }
+        if (on && wallRing == null && lab.shieldRingPrefab != null)
+        {
+            wallRing = Instantiate(lab.shieldRingPrefab);
+            wallRing.name = "BrickWallRing";
+            foreach (LineRenderer lr in wallRing.GetComponentsInChildren<LineRenderer>()) AbilityLab.SetLineColor(lr, lab.wallColor);
+        }
+        else if (!on && wallRing != null)
+        {
+            Destroy(wallRing);
+            wallRing = null;
+        }
+        if (wallRing == null) return;
+        wallRing.transform.position = brutus.position;
+        wallRing.transform.localScale = Vector3.one * (1.6f + 0.05f * Mathf.Sin(Time.time * 4f));
+    }
+
+    // ---------------------------------------------------------------- STAMPEDE (Rage only)
+    // Three charges in a row, each with its own "!" and each faster. Every charge is dodged or parried on its own.
+    // The camera shakes harder with each one.
+    IEnumerator StampedeCharges()
+    {
+        Vector3 runUp = Flat(brutusHome - aim).normalized;
+        int before = tgtIsMilo ? lab.miloCourage : lab.shebuCourage;
+        string tally = "";
+        int avoided = 0;
+        for (int k = 0; k < stampedeCharges; k++)
+        {
+            float quick = Mathf.Pow(stampedeSpeedUp, k);
+
+            // Backs off for the next run-up, a little to one side, then the other
+            if (k > 0)
+            {
+                Vector3 spot = aim + Quaternion.Euler(0f, (k % 2 == 0 ? 25f : -25f), 0f) * runUp * stampedeRunUp;
+                Play(brutusAnim, "Walking", 0.1f);
+                yield return Move(brutus, spot, 0.4f * quick, false);
+            }
+            yield return TurnTo(brutus, Quaternion.LookRotation(Forward), 0.1f);
+
+            float wind = Windup(stampedeWindup * quick), run = Strike(stampedeChargeTime * quick);
+            Listen(Time.time + wind + run, dodgeWindow, parryWindow);
+            Flash(windupFlashPrefab, flashSize * (1f + 0.15f * k), Mathf.Max(flashTime, wind));
+            Play(brutusAnim, "Idle_Angry", 0.05f);
+            yield return WindUp(wind);
+            Spawn(lab.dustRingPrefab, brutus.position + Vector3.up * 0.05f, Quaternion.identity);
+            yield return LungeMove(run, "Charge", clipContactGap + chargeReach);
+            Shake(stampedeShake * (k + 1));
+            Spawn(lab.dustRingPrefab, brutus.position + Forward * 0.5f + Vector3.up * 0.05f, Quaternion.identity).transform.localScale = Vector3.one * (1f + 0.3f * k);
+
+            Outcome result = Outcome.None;
+            yield return Judge(r => result = r);
+            Resolve(result, k == stampedeCharges - 1, parryShake * (1f + 0.5f * k), stampedePower);
+            if (Avoided(result) && missReason == "") avoided++;
+            tally += "  " + (k + 1) + ": " + (missReason != "" ? "MISS" : Label(result));
+
+            // Parried into Off balance: the stampede stops there
+            if (lab.offBalance)
+            {
+                Play(brutusAnim, "Stagger", 0.05f);
+                tally += "  OFF BALANCE!";
+                break;
+            }
+            yield return new WaitForSeconds(0.15f);
+        }
+
+        int lost = before - (tgtIsMilo ? lab.miloCourage : lab.shebuCourage);
+        lab.resultText.text = "STAMPEDE" + tally + "   " + (tgtIsMilo ? "MILO" : "SHEBU") + " -" + lost + " COURAGE";
+        if (missReason == "") lab.prompt.text = avoided + "/" + stampedeCharges + " AVOIDED";
+        Play(brutusAnim, "Idle", 0.2f);
+    }
+
+    // ---------------------------------------------------------------- COUNTER
+    // Every strike of his attack was parried: the defender hits straight back.
+    // Shebu dashes in with a quick bite, Milo with a headbutt.
+    IEnumerator Counter()
+    {
+        if (dodgeMove != null) StopCoroutine(dodgeMove);
+        lab.prompt.text = "COUNTER!";
+        Vector3 dir = Flat(brutus.position - tgt.position).normalized;
+        Quaternion face = Quaternion.LookRotation(dir);
+        Play(tgtAnim, "Run", 0.05f);
+        float reach = tgtIsMilo ? milo.headbuttReach : lab.biteReach;
+        yield return Move(tgt, lab.ContactSpot(tgt, reach), counterDashTime);
+        tgt.rotation = face;
+        if (tgtIsMilo) yield return lab.ToHitFrame(tgtAnim, "Headbutt", milo.headbuttHitFrame);
+        else yield return lab.ToHitFrame(tgtAnim, "Bite", lab.biteHitFrame);
+
+        string note = lab.HitBrutus(null, counterDrop, counterStagger);
+        Play(brutusAnim, lab.offBalance ? "Stagger" : "Hurt", 0.05f);
+        lab.HitFeel(brutus, brutus.position - dir * 0.5f + Vector3.up * lab.brutusMid, dir, counterWeight, lab.lastDrop, lab.BrutusNumberColor);
+        lab.resultText.text += "  <color=#FFB627>COUNTER!</color>" + note;
+        yield return AbilityLab.WaitForClip(tgtAnim);
+
+        Play(tgtAnim, "Run", 0.1f);
+        yield return Move(tgt, tgtStart, 0.25f, false);
+        tgt.rotation = tgtStartRot;
+        Play(tgtAnim, "Idle", 0.15f);
+    }
+
+    // Eases his scale back to normal
+    IEnumerator SettleScale(float time)
+    {
+        Vector3 from = brutus.localScale;
+        for (float t = 0f; t < time; t += Time.deltaTime)
+        {
+            brutus.localScale = Vector3.Lerp(from, brutusScale, t / time);
+            yield return null;
+        }
+        ResetScale();
     }
 
     // ---------------------------------------------------------------- RAGE MODE
@@ -632,13 +1025,20 @@ public class BrutusLab : MonoBehaviour
     IEnumerator WalkBack()
     {
         brutus.localScale = brutusScale;
+        brutusAnim.speed = 1f;
+        if (lab.brutusStatus.Has(LabStatus.Wall) && Vector3.Distance(brutus.position, brutusHome) < 0.05f)
+        {
+            yield return TurnTo(brutus, brutusHomeRot, 0.25f);   // stays braced
+            yield break;
+        }
         Play(brutusAnim, "Walking", 0.2f);
         yield return Move(brutus, brutusHome, Vector3.Distance(brutus.position, brutusHome) / walkSpeed);
         yield return TurnTo(brutus, brutusHomeRot, 0.25f);
         Play(brutusAnim, "Idle", 0.2f);
     }
 
-    // Rears back and shifts away from the target, ready to spring
+    // Rears back and shifts away from the target, crouching (squashed), ready to spring.
+    // He stays crouched until the lunge (or ResetScale) stretches him out again.
     IEnumerator WindUp(float time)
     {
         Quaternion face = Quaternion.LookRotation(Forward);
@@ -648,15 +1048,89 @@ public class BrutusLab : MonoBehaviour
         {
             float u = Mathf.Sin(t / time * Mathf.PI * 0.5f);
             brutus.SetPositionAndRotation(Vector3.Lerp(from, back, u), face * Quaternion.Euler(-leanAngle * u, 0f, 0f));
+            Squash(u);
             yield return null;
         }
         brutus.SetPositionAndRotation(back, face);
+        Squash(1f);
     }
 
-    IEnumerator LungeMove(float time)
+    // The lunge: stretched long along his facing, back to normal on impact.
+    // With a clip state (Charge) the clip carries the motion instead of the stretch, and he stops 'gap' from the target.
+    IEnumerator LungeMove(float time, string state = "Lunge", float gap = -1f)
     {
-        Play(brutusAnim, "Lunge", 0.03f);
-        yield return Move(brutus, StrikePoint(), time);
+        bool code = state == "Lunge";
+        Play(brutusAnim, state, code ? 0.03f : clipFade);
+        Vector3 from = brutus.position, to = gap < 0f ? StrikePoint() : aim - Forward * gap;
+        Vector3 dir = gap < 0f ? Flat(to - from) : Forward;
+        if (dir.sqrMagnitude > 0.001f) brutus.rotation = Quaternion.LookRotation(dir);
+        for (float e = 0f; e < time; e += Time.deltaTime)
+        {
+            float u = e / time;
+            brutus.position = Vector3.Lerp(from, to, 1f - (1f - u) * (1f - u));
+            if (code) Stretch(Mathf.Sin(Mathf.Min(1f, u * 1.6f) * Mathf.PI * 0.5f) * (1f - u * u));
+            yield return null;
+        }
+        brutus.position = to;
+        ResetScale();
+    }
+
+    // Plays an attack clip so its hit frame lands 'time' seconds from now (the clip speeds up or slows to fit),
+    // while his root slides to 'spot'. Ends on the hit frame.
+    IEnumerator ClipTo(string state, int hitFrame, float time, Vector3 spot)
+    {
+        ResetScale();
+        brutusAnim.speed = time > 0.01f ? hitFrame / clipFps / time : 1f;
+        Play(brutusAnim, state, clipFade);
+        Vector3 from = brutus.position;
+        if (Forward.sqrMagnitude > 0.001f) brutus.rotation = Quaternion.LookRotation(Forward); // faces the target even when the spot is a step back
+        for (float e = 0f; e < time; e += Time.deltaTime)
+        {
+            float u = e / time;
+            brutus.position = Vector3.Lerp(from, spot, u * u * (3f - 2f * u));
+            yield return null;
+        }
+        brutus.position = spot;
+        brutusAnim.speed = 1f;
+    }
+
+    // Where he stands so a clip that carries him 'reach' metres forward ends with his nose on the target
+    Vector3 ClipSpot(float reach)
+    {
+        return aim - Forward * (clipContactGap + reach);
+    }
+
+    // The bone furthest along his facing right now: the tip of his snout
+    Transform Snout()
+    {
+        Transform best = brutus;
+        float far = float.NegativeInfinity;
+        foreach (Transform b in brutusAnim.GetComponentsInChildren<Transform>())
+        {
+            if (b.GetComponent<Renderer>() != null || b.name.StartsWith("IK")) continue;
+            float d = Vector3.Dot(b.position - brutus.position, brutus.forward);
+            if (d > far) { far = d; best = b; }
+        }
+        return best;
+    }
+
+    // 0 = normal, 1 = full crouch
+    void Squash(float k)
+    {
+        float s = squashAmount * k;
+        brutus.localScale = Vector3.Scale(brutusScale, new Vector3(1f + s * 0.5f, 1f - s, 1f + s * 0.5f));
+    }
+
+    // 0 = normal, 1 = fully stretched along his facing (local Z)
+    void Stretch(float k)
+    {
+        float s = stretchAmount * k;
+        brutus.localScale = Vector3.Scale(brutusScale, new Vector3(1f - s * 0.4f, 1f - s * 0.25f, 1f + s));
+    }
+
+    void ResetScale()
+    {
+        brutus.localScale = brutusScale;
     }
 
     // Shows a strike's result and deals the damage. Returns true if the target was hurt.
@@ -671,16 +1145,21 @@ public class BrutusLab : MonoBehaviour
             return false;
         }
 
+        if (canParry) parryable++;
         switch (result)
         {
             case Outcome.Parry:
+                parried++;
                 bool big = lab.Rage;
-                lab.prompt.text = big ? "BIG STAGGER!" : "PARRY!";
-                if (stagger || big) Play(brutusAnim, "Stagger", 0.05f);
-                Spark();
-                if (big) StartCoroutine(HitStop());
-                Shake(big ? shakeOnParry * 1.6f : shakeOnParry);
-                lab.resultText.text = "<color=#7CFC00>PARRY</color>" + lab.StaggerBrutus(big ? rageParryStagger : parryStagger);
+                bool perfect = perfectPress;
+                lab.prompt.text = perfect ? "PERFECT!" : big ? "BIG STAGGER!" : "PARRY!";
+                if (stagger || big || perfect) Play(brutusAnim, "Stagger", 0.05f);
+                Spark().transform.localScale = Vector3.one * (perfect ? perfectSparkSize : 1f);
+                if (perfect) lab.Freeze(perfectSlowTime, perfectSlowScale);
+                else if (big) StartCoroutine(HitStop());
+                Shake((big ? shakeOnParry * 1.6f : shakeOnParry) * (perfect ? 1.3f : 1f));
+                float amount = (big ? rageParryStagger : parryStagger) * (perfect ? perfectStaggerBonus : 1f);
+                lab.resultText.text = (perfect ? "<color=#FFB627>PERFECT PARRY</color>" : "<color=#7CFC00>PARRY</color>") + lab.StaggerBrutus(amount);
                 return false;
             case Outcome.Dodge:
                 lab.prompt.text = "DODGE!";
@@ -692,10 +1171,17 @@ public class BrutusLab : MonoBehaviour
     }
 
     // The hit lands. Iron Fur blocks (and maybe reflects), a Braced Milo halves it, Dizzy makes it worse.
-    void Hurt(int power, string label)
+    void Hurt(int power, string label, bool knock = true)
     {
+        tookHit = true;
         LabStatuses status = lab.StatusOf(tgtIsMilo);
         string extra = "";
+        if (!tgtIsMilo && status.Has(LabStatus.Bowing) && power > 0)   // caught mid play bow: worse, and the bow ends
+        {
+            status.Remove(LabStatus.Bowing);
+            power = Mathf.CeilToInt(power * lab.bowHitMultiplier);
+            extra += "  CAUGHT MID-BOW: x" + lab.bowHitMultiplier;
+        }
         if (status.Has(LabStatus.Braced))
         {
             status.Remove(LabStatus.Braced);
@@ -711,13 +1197,23 @@ public class BrutusLab : MonoBehaviour
                 extra = tgtIsMilo ? "  BRACED: HALVED" : "  IRON FUR: HALVED";
             }
         }
+        if (status.Has(LabStatus.Guard) && power > 0)
+        {
+            power = Mathf.CeilToInt(power * 0.5f);
+            extra += "  GUARDED: HALVED";
+        }
         if (status.Has(LabStatus.Dizzy) && power > 0) extra += "  (DIZZY: x" + lab.dizzyBonus + ")";
 
         int lost = power > 0 ? lab.HurtDog(tgtIsMilo, power) : 0;
         if (lost > 0)
         {
+            // Hit-stop, squash, knockback with a dust puff, a red flash and a red number
             Play(tgtAnim, "Hurt", 0.05f);
-            Shake(hitShake);
+            Vector3 push = Flat(tgt.position - brutus.position);
+            Vector3 at = Vector3.Lerp(brutus.position, tgt.position, 0.6f) + Vector3.up * 0.6f;
+            lab.HitFeel(tgt, at, push, power * weightPerPower, lost, lab.numberRed, knock);
+            lab.FlashRed(tgt);
+            if (knock) Spawn(lab.dustRingPrefab, tgt.position + Vector3.up * 0.05f, Quaternion.identity).transform.localScale = Vector3.one * hitDustSize;
         }
         lab.prompt.text = lost > 0 ? label : "BLOCKED!";
         string who = tgtIsMilo ? "MILO" : "SHEBU";
@@ -760,10 +1256,10 @@ public class BrutusLab : MonoBehaviour
         tgt.position = home;
     }
 
-    void Spark()
+    GameObject Spark()
     {
         Vector3 pos = Vector3.Lerp(brutus.position, tgt.position, 0.5f) + Vector3.up * lab.brutusMid;
-        Spawn(lab.hitSparkPrefab, pos, Quaternion.identity);
+        return Spawn(lab.hitSparkPrefab, pos, Quaternion.identity);
     }
 
     void Shake(float force)
@@ -773,9 +1269,8 @@ public class BrutusLab : MonoBehaviour
 
     IEnumerator HitStop()
     {
-        Time.timeScale = lab.hitStopScale;
+        lab.Freeze(lab.hitStopTime, lab.hitStopScale);
         yield return new WaitForSecondsRealtime(lab.hitStopTime);
-        Time.timeScale = 1f;
     }
 
     GameObject Spawn(GameObject prefab, Vector3 pos, Quaternion rot)
@@ -792,10 +1287,12 @@ public class BrutusLab : MonoBehaviour
         StartCoroutine(FlashRoutine(go, size, time));
     }
 
+    // Works with a SpriteRenderer (flare, red star) or a TextMeshPro (3D) child (the "!")
     IEnumerator FlashRoutine(GameObject go, float size, float time)
     {
         SpriteRenderer sprite = go.GetComponentInChildren<SpriteRenderer>();
-        Color c = sprite.color;
+        TMP_Text text = go.GetComponentInChildren<TMP_Text>();
+        Color c = sprite != null ? sprite.color : text != null ? text.color : Color.white;
         for (float t = 0f; t < time && go != null; t += Time.deltaTime)
         {
             Vector3 pos = brutus.position + Vector3.up * flashHeight * brutus.localScale.y / brutusScale.y;
@@ -805,7 +1302,9 @@ public class BrutusLab : MonoBehaviour
             float pulse = 1f + 0.08f * Mathf.Sin(t * 30f);
             go.transform.localScale = Vector3.one * size * pop * pulse;
             float fade = Mathf.Clamp01((time - t) / Mathf.Min(0.15f, time));
-            sprite.color = new Color(c.r, c.g, c.b, c.a * fade);
+            Color faded = new Color(c.r, c.g, c.b, c.a * fade);
+            if (sprite != null) sprite.color = faded;
+            if (text != null) text.color = faded;   // the outline fades with it
             yield return null;
         }
         if (go != null) Destroy(go);
